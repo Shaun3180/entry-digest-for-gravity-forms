@@ -4,7 +4,7 @@ Tags: gravity forms, entries, export, notifications, digest
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.9.9
+Stable tag: 2.9.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -126,6 +126,11 @@ As many as you like - there is no limit on the number of digests, and each diges
 5. Per-form field selection for the entry table.
 
 == Changelog ==
+
+= 2.9.10 =
+* Fixed: digests keep their send time when the clocks change. Before, they were sent an hour early or late until any digest was saved. Changing the site's timezone now updates send times right away too.
+* Accessibility: screen readers now recognize the entry list in a digest email as a table and read out its column headings.
+* Fixed: one-time digests no longer say "Delivered every Monday" or "Delivered daily" at the bottom.
 
 = 2.9.9 =
 * Privacy: each recipient now gets their own copy of a digest, so recipients no longer see each other's addresses. A digest with several recipients therefore counts as several emails if your host or mail service limits how many you can send.

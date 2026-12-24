@@ -228,7 +228,9 @@ function edfgf_build_digest_html( array $sections, array $d, int $total_count, s
 				}
 				?>
 				<?php
-				if ( 'daily' === $cadence ) {
+				if ( $is_once ) {
+					esc_html_e( 'This is a one-time digest.', 'entry-digest-for-gravity-forms' );
+				} elseif ( 'daily' === $cadence ) {
 					/* translators: %s: time of day, e.g. 08:00. */
 					printf( esc_html__( 'Delivered daily at %s.', 'entry-digest-for-gravity-forms' ), esc_html( $d['send_time'] ) );
 				} else {
@@ -333,14 +335,17 @@ function edfgf_render_section_table( array $sec, array $d, bool $multi_form, str
 			</p>
 		<?php else : ?>
 			<div style="overflow-x:auto;">
-				<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:13px;">
+				<table width="100%" cellpadding="0" cellspacing="0" aria-label="<?php
+					/* translators: %s: form title. Read out by screen readers. */
+					echo esc_attr( sprintf( __( 'Entries for %s', 'entry-digest-for-gravity-forms' ), $sec['form']['title'] ?? '' ) );
+				?>" style="border-collapse:collapse;font-size:13px;">
 					<thead>
 						<tr>
 							<?php if ( $show_date_column ) : ?>
-								<th style="text-align:left;padding:8px 10px;background:#f9fafb;border:1px solid <?php echo esc_attr( $border ); ?>;color:<?php echo esc_attr( $muted ); ?>;font-weight:600;white-space:nowrap;"><?php esc_html_e( 'Submitted', 'entry-digest-for-gravity-forms' ); ?></th>
+								<th scope="col" style="text-align:left;padding:8px 10px;background:#f9fafb;border:1px solid <?php echo esc_attr( $border ); ?>;color:<?php echo esc_attr( $muted ); ?>;font-weight:600;white-space:nowrap;"><?php esc_html_e( 'Submitted', 'entry-digest-for-gravity-forms' ); ?></th>
 							<?php endif; ?>
 							<?php foreach ( $field_map as $label ) : ?>
-								<th style="text-align:left;padding:8px 10px;background:#f9fafb;border:1px solid <?php echo esc_attr( $border ); ?>;color:<?php echo esc_attr( $muted ); ?>;font-weight:600;">
+								<th scope="col" style="text-align:left;padding:8px 10px;background:#f9fafb;border:1px solid <?php echo esc_attr( $border ); ?>;color:<?php echo esc_attr( $muted ); ?>;font-weight:600;">
 									<?php echo esc_html( $label ); ?>
 								</th>
 							<?php endforeach; ?>

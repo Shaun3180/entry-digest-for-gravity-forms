@@ -98,6 +98,31 @@ function edfgf_reschedule_all(): void {
 		}
 	}
 }
+
+/**
+ * Put a digest's next recurring event back on its chosen local time.
+ *
+ * WordPress repeats an event a fixed number of seconds later, so when the clocks
+ * change every send after that would be an hour off. Called on each run, this
+ * corrects the very next one.
+ */
+function edfgf_correct_next_run( string $digest_id ): void {
+	$d    = edfgf_active_digests()[ $digest_id ] ?? null;
+	$next = wp_next_scheduled( EDFGF_CRON_HOOK, [ $digest_id ] );
+	if ( ! $d || ! $next || ! edfgf_is_recurring( $d ) ) {
+		return;
+	}
+	[ $ts, $recurrence ] = edfgf_next_run( $d );
+	if ( $ts !== $next ) {
+		wp_clear_scheduled_hook( EDFGF_CRON_HOOK, [ $digest_id ] );
+		wp_schedule_event( $ts, $recurrence, EDFGF_CRON_HOOK, [ $digest_id ] );
+	}
+}
+
+// Send times are local, so follow the site when its timezone setting changes.
+add_action( 'update_option_timezone_string', 'edfgf_reschedule_all', 10, 0 );
+add_action( 'update_option_gmt_offset', 'edfgf_reschedule_all', 10, 0 );
+
 // ── Wire cron hook ───────────────────────────────────────────────
 add_action( EDFGF_CRON_HOOK, 'edfgf_cron_handler', 10, 2 );
 
@@ -115,6 +140,11 @@ function edfgf_cron_handler( $digest_id = null, $mode = 'recurring' ): void {
 
 	$digest_id = (string) $digest_id;
 	$mode      = ( 'once' === $mode ) ? 'once' : 'recurring';
+
+	// Before sending, so it still happens if the send is cut off.
+	if ( 'recurring' === $mode ) {
+		edfgf_correct_next_run( $digest_id );
+	}
 
 	edfgf_run_digest( $digest_id, $mode );
 
