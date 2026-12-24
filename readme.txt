@@ -133,6 +133,9 @@ As many as you like - there is no limit on the number of digests, and each diges
 * New: long recipient lists are sent in batches in the background, and carry on by themselves if they are interrupted.
 * Fixed: saving a digest without choosing a form no longer silently picks form 1. You are asked to choose a form, and new digests start with none ticked.
 * New: Send Now asks for confirmation and says how many people will get the email.
+* Fixed: List, Multi Select, File Upload, Post Image, Consent, and priced Product, Option and Shipping fields now show readable values instead of the raw data Gravity Forms stores. Uploaded files are listed by name and link to the file.
+* Improved: drop-down, radio and checkbox answers show the choice's label instead of its stored value, and dates, numbers and totals use the format set on the form.
+* Developers: the new `edfgf_field_value` filter can change how any value is shown.
 * Corrected the description of the Pro add-on's role recipients.
 
 = 2.9.8 =

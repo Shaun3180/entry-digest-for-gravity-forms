@@ -39,6 +39,7 @@ require_once EDFGF_DIR . 'includes/log.php';
 require_once EDFGF_DIR . 'includes/failures.php';
 require_once EDFGF_DIR . 'includes/digest.php';
 require_once EDFGF_DIR . 'includes/delivery.php';
+require_once EDFGF_DIR . 'includes/format.php';
 require_once EDFGF_DIR . 'includes/render-email.php';
 
 // Admin-only modules (menu screens + AJAX handler).

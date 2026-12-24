@@ -255,6 +255,28 @@ function edfgf_build_digest_html( array $sections, array $d, int $total_count, s
 }
 
 /**
+ * Render uploaded files by name, linked to their download when possible.
+ *
+ * @param array $files From edfgf_value_files().
+ * @param bool  $link  False to show names only.
+ */
+function edfgf_render_files( array $files, string $accent, bool $link ): string {
+	$out = [];
+	foreach ( array_slice( $files, 0, 10 ) as $file ) {
+		$name  = mb_strlen( $file['name'] ) > 60 ? mb_substr( $file['name'], 0, 59 ) . '…' : $file['name'];
+		$out[] = ( $link && preg_match( '#^https?://#i', $file['url'] ) )
+			? '<a href="' . esc_url( $file['url'] ) . '" style="color:' . esc_attr( $accent ) . ';text-decoration:underline;">' . esc_html( $name ) . '</a>'
+			: esc_html( $name );
+	}
+	$more = count( $files ) - 10;
+	if ( $more > 0 ) {
+		/* translators: %d: number of files not listed. */
+		$out[] = esc_html( sprintf( _n( 'and %d more file', 'and %d more files', $more, 'entry-digest-for-gravity-forms' ), $more ) );
+	}
+	return implode( '<br>', $out );
+}
+
+/**
  * Render one form's table block within the digest.
  */
 function edfgf_render_section_table( array $sec, array $d, bool $multi_form, string $accent, string $muted, string $border ): string {
@@ -326,7 +348,11 @@ function edfgf_render_section_table( array $sec, array $d, bool $multi_form, str
 					</thead>
 					<tbody>
 						<?php
-						$shown = 0;
+						$shown  = 0;
+						$fields = [];
+						foreach ( array_keys( $field_map ) as $key ) {
+							$fields[ $key ] = edfgf_find_field( $sec['form'], (string) $key );
+						}
 						foreach ( $entries as $entry ) :
 							if ( $shown >= $row_cap ) {
 								break;
@@ -351,15 +377,24 @@ function edfgf_render_section_table( array $sec, array $d, bool $multi_form, str
 								<?php
 								$first_field = true;
 								foreach ( array_keys( $field_map ) as $fid ) :
-									$val = (string) ( $entry[ $fid ] ?? '' );
-									if ( mb_strlen( $val ) > EDFGF_MAX_CELL_CHARS ) {
-										$val = mb_substr( $val, 0, EDFGF_MAX_CELL_CHARS ) . '…';
+									// When the date column is hidden the first cell links to the
+									// entry (below), so files in it can't be links themselves.
+									$is_row_link = $entry_url && ! $show_date_column && $first_field;
+									$files       = edfgf_value_files( $fields[ $fid ], $entry, (string) $fid );
+									if ( $files ) {
+										$val  = implode( "\n", array_column( $files, 'name' ) );
+										$cell = edfgf_render_files( $files, $accent, ! $is_row_link );
+									} else {
+										$val = edfgf_format_value( $fields[ $fid ], $entry, (string) $fid, 'html' );
+										if ( mb_strlen( $val ) > EDFGF_MAX_CELL_CHARS ) {
+											$val = mb_substr( $val, 0, EDFGF_MAX_CELL_CHARS ) . '…';
+										}
+										$cell = nl2br( esc_html( $val ) );
 									}
-									$cell = nl2br( esc_html( $val ) );
 									// When the date column is hidden the per-row admin link has no
 									// home, so attach it to the first field column instead — that
 									// keeps every row clickable when entry links are enabled.
-									if ( $entry_url && ! $show_date_column && $first_field ) {
+									if ( $is_row_link ) {
 										$link_text = ( '' !== $val ) ? $cell : esc_html__( 'View entry', 'entry-digest-for-gravity-forms' );
 										$cell      = '<a href="' . esc_url( $entry_url ) . '" style="color:' . esc_attr( $accent ) . ';text-decoration:underline;">' . $link_text . '</a>';
 									}
@@ -489,6 +524,11 @@ function edfgf_build_digest_text( array $sections, array $d, int $total_count, s
 				continue;
 			}
 
+			$fields = [];
+			foreach ( array_keys( $field_map ) as $key ) {
+				$fields[ $key ] = edfgf_find_field( $sec['form'], (string) $key );
+			}
+
 			$shown = 0;
 			foreach ( $entries as $entry ) {
 				if ( $shown >= $row_cap_txt ) {
@@ -502,9 +542,10 @@ function edfgf_build_digest_text( array $sections, array $d, int $total_count, s
 				}
 
 				foreach ( $field_map as $fid => $label ) {
-					$val = wp_strip_all_tags( (string) ( $entry[ $fid ] ?? '' ) );
+					$val = wp_strip_all_tags( edfgf_format_value( $fields[ $fid ], $entry, (string) $fid, 'text' ) );
 					$val = trim( (string) preg_replace( '/\s+/', ' ', $val ) );
-					if ( mb_strlen( $val ) > EDFGF_MAX_CELL_CHARS ) {
+					// Cutting a file's address short would break it.
+					if ( mb_strlen( $val ) > EDFGF_MAX_CELL_CHARS && ! edfgf_value_files( $fields[ $fid ], $entry, (string) $fid ) ) {
 						$val = mb_substr( $val, 0, EDFGF_MAX_CELL_CHARS ) . '…';
 					}
 					$lines[] = '    ' . $label . ': ' . $val;
