@@ -126,7 +126,7 @@ Its entries are included in the next one. The site admin is also emailed the rea
 == Changelog ==
 
 = 2.9.10 =
-* Fixed: digests keep their send time when the clocks change. Before, they were sent an hour early or late until any digest was saved. Changing the site's timezone now updates send times right away too.
+* Fixed: digests keep their send time when the clocks change. Before, they were sent an hour early or late until any digest was saved. Digests that are already off are corrected when you update. Changing the site's timezone now updates send times right away too.
 * Accessibility: screen readers now recognize the entry list in a digest email as a table and read out its column headings.
 * Fixed: one-time digests no longer say "Delivered every Monday" or "Delivered daily" at the bottom.
 * Tested with WordPress 7.2.

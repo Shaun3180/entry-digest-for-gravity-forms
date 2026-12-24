@@ -1,6 +1,9 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
+// Plugin version that last checked the schedule after an update.
+define( 'EDFGF_SCHEDULE_VERSION_KEY', 'edfgf_schedule_version' );
+
 // ── Scheduling helpers ───────────────────────────────────────────
 /**
  * Timestamp for the next occurrence of $day at $time (site timezone).
@@ -109,15 +112,40 @@ function edfgf_reschedule_all(): void {
 function edfgf_correct_next_run( string $digest_id ): void {
 	$d    = edfgf_active_digests()[ $digest_id ] ?? null;
 	$next = wp_next_scheduled( EDFGF_CRON_HOOK, [ $digest_id ] );
-	if ( ! $d || ! $next || ! edfgf_is_recurring( $d ) ) {
+	// An event that is already due is left to run; the run then corrects the next.
+	if ( ! $d || ! $next || $next <= time() || ! edfgf_is_recurring( $d ) ) {
 		return;
 	}
 	[ $ts, $recurrence ] = edfgf_next_run( $d );
+
+	// If this period's digest just went out early, the chosen time is still to
+	// come today. Skip it, so people don't get a second digest an hour later.
+	if ( $next - $ts > edfgf_period_length( $d ) / 2 ) {
+		$ts = ( new DateTime( '@' . $ts ) )
+			->setTimezone( wp_timezone() )
+			->modify( 'daily' === $recurrence ? '+1 day' : '+7 days' )
+			->getTimestamp();
+	}
+
 	if ( $ts !== $next ) {
 		wp_clear_scheduled_hook( EDFGF_CRON_HOOK, [ $digest_id ] );
 		wp_schedule_event( $ts, $recurrence, EDFGF_CRON_HOOK, [ $digest_id ] );
 	}
 }
+
+/**
+ * Once after each update, correct digests that an older version left an hour off.
+ */
+function edfgf_correct_after_update(): void {
+	if ( EDFGF_VERSION === get_option( EDFGF_SCHEDULE_VERSION_KEY ) ) {
+		return;
+	}
+	update_option( EDFGF_SCHEDULE_VERSION_KEY, EDFGF_VERSION );
+	foreach ( array_keys( edfgf_active_digests() ) as $digest_id ) {
+		edfgf_correct_next_run( (string) $digest_id );
+	}
+}
+add_action( 'init', 'edfgf_correct_after_update' );
 
 // Send times are local, so follow the site when its timezone setting changes.
 add_action( 'update_option_timezone_string', 'edfgf_reschedule_all', 10, 0 );
