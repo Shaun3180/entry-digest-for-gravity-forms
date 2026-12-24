@@ -348,6 +348,21 @@ function edfgf_render_editor( string $action, string $notice ): void {
 
 				</tbody></table>
 
+				<?php if ( edfgf_has_unapplied_rules( $d ) ) : ?>
+					<div class="notice notice-warning inline" style="margin:4px 0 14px;">
+						<p>
+							<strong><?php esc_html_e( 'This digest is on hold.', 'entry-digest-for-gravity-forms' ); ?></strong>
+							<?php esc_html_e( 'It has filter rules, but the Entry Digest Pro add-on that applies them is not running. It will not send until the add-on is running again or you remove the rules.', 'entry-digest-for-gravity-forms' ); ?>
+						</p>
+						<p>
+							<label>
+								<input type="checkbox" name="edfgf_digest[remove_rules]" value="1">
+								<?php esc_html_e( 'Remove the filter rules when I save, and send all entries', 'entry-digest-for-gravity-forms' ); ?>
+							</label>
+						</p>
+					</div>
+				<?php endif; ?>
+
 				<p class="description" style="margin:4px 0 12px;"><?php esc_html_e( 'Choose which fields appear in the entry table for each form.', 'entry-digest-for-gravity-forms' ); ?></p>
 
 				<?php

@@ -117,6 +117,40 @@ function edfgf_resolve_recipients( array $d ): array {
 	return $emails;
 }
 // ════════════════════════════════════════════════════════════════
+//  Filter rules saved by an add-on
+// ════════════════════════════════════════════════════════════════
+/**
+ * Whether a digest has filter rules that nothing is applying right now.
+ *
+ * Rules are created and applied by the Pro add-on, but saved with the digest. If
+ * the add-on is turned off the rules are still there, and sending anyway would
+ * email people entries the rules were meant to leave out. Such a digest is held
+ * until the add-on is back or the rules are removed in the editor.
+ *
+ * @param array $d The digest configuration.
+ */
+function edfgf_has_unapplied_rules( array $d ): bool {
+	$has_rules = false;
+	foreach ( (array) ( $d['form_ids'] ?? [] ) as $fid ) {
+		if ( ! empty( $d['filters'][ (string) $fid ]['rules'] ) ) {
+			$has_rules = true;
+			break;
+		}
+	}
+	if ( ! $has_rules ) {
+		return false;
+	}
+
+	/**
+	 * Filter whether something is applying saved filter rules on this site. Return
+	 * true if your own code applies them through 'edfgf_run_entries'.
+	 *
+	 * @param bool  $applied Default: whether the Pro add-on's filter is in place.
+	 * @param array $d       The digest configuration.
+	 */
+	return ! apply_filters( 'edfgf_rules_applied', false !== has_filter( 'edfgf_run_entries', 'edfgfp_filter_run_entries' ), $d );
+}
+// ════════════════════════════════════════════════════════════════
 //  Gravity Forms date criteria
 // ════════════════════════════════════════════════════════════════
 /**
@@ -227,6 +261,11 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 
 	if ( ! class_exists( 'GFAPI' ) ) {
 		return $finish( 'failed', 0, '', 'no_gf' );
+	}
+
+	// Never send a digest whose filter rules aren't being applied.
+	if ( edfgf_has_unapplied_rules( $d ) ) {
+		return $finish( 'failed', 0, '', 'rules_inactive' );
 	}
 
 	if ( $is_test ) {

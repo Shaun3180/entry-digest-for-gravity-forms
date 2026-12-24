@@ -105,6 +105,17 @@ function edfgf_handle_save(): array {
 	}
 	$d['fields'] = $fields;
 
+	// Keep settings this form doesn't handle, such as those an add-on saved while
+	// it was active. An active add-on sets its own values in the filter below.
+	if ( ! $is_new ) {
+		$d += $digests[ $id ];
+	}
+
+	// Offered in the editor only when nothing is applying the saved rules.
+	if ( ! empty( $raw['remove_rules'] ) ) {
+		$d['filters'] = [];
+	}
+
 	/**
 	 * Filter the sanitized digest array before it is saved, giving add-ons a
 	 * chance to add their own settings (role recipients, conditional filters,

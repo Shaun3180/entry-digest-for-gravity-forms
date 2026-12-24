@@ -102,6 +102,9 @@ function edfgf_render_list( string $notice ): void {
 								<?php if ( $is_paused ) : ?>
 									<span style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;background:#dba617;color:#fff;font-size:11px;font-weight:600;vertical-align:middle;"><?php esc_html_e( 'Paused', 'entry-digest-for-gravity-forms' ); ?></span>
 								<?php endif; ?>
+								<?php if ( edfgf_has_unapplied_rules( $d ) ) : ?>
+									<br><span style="font-size:12px;color:#d63638;"><?php esc_html_e( 'On hold: its filter rules are not being applied. Edit the digest to fix this.', 'entry-digest-for-gravity-forms' ); ?></span>
+								<?php endif; ?>
 							</td>
 							<td><?php echo esc_html( implode( ', ', $form_names ) ); ?></td>
 							<td><?php echo esc_html( $rcpts ? implode( ', ', $rcpts ) : __( '- none -', 'entry-digest-for-gravity-forms' ) ); ?></td>

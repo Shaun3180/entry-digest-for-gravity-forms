@@ -4,7 +4,7 @@ Tags: gravity forms, entries, export, notifications, digest
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.9.7
+Stable tag: 2.9.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -126,6 +126,11 @@ As many as you like - there is no limit on the number of digests, and each diges
 5. Per-form field selection for the entry table.
 
 == Changelog ==
+
+= 2.9.8 =
+* Fixed: a digest with filter rules from the Pro add-on is no longer sent unfiltered when the add-on is turned off or its license ends. It is held, the admin is told why, and nothing is lost. To send it without the add-on, edit the digest and remove the rules.
+* Fixed: saving a digest while the Pro add-on is turned off no longer erases the settings the add-on saved, such as filter rules, role recipients and branding.
+* Digests without filter rules are not affected.
 
 = 2.9.7 =
 * New: when a scheduled or one-time digest fails, the site admin gets an email saying what went wrong. Several failures at once are combined into one email, and you get at most one a week per digest while the problem lasts. Developers can change or turn off the recipient with the `edfgf_failure_alert_to` filter.
@@ -251,6 +256,9 @@ As many as you like - there is no limit on the number of digests, and each diges
 * Initial release: single scheduled digest with summary block and entry table, daily/weekly delivery.
 
 == Upgrade Notice ==
+
+= 2.9.8 =
+Digests with Pro filter rules are held instead of being sent unfiltered when the Pro add-on is off.
 
 = 2.9.7 =
 You are now told, by email and in the dashboard, when a digest fails to send.

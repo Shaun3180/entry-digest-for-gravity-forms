@@ -37,7 +37,7 @@ function edfgf_failure_key( string $digest_id, string $mode ): string {
 /**
  * Record a failed send and queue the alert email.
  *
- * @param string $reason 'mail' | 'no_recipients' | 'no_forms' | 'unreadable' | 'partial' | 'no_gf'.
+ * @param string $reason 'mail' | 'no_recipients' | 'no_forms' | 'unreadable' | 'partial' | 'no_gf' | 'rules_inactive'.
  * @param string $error  Technical detail from the mailer or Gravity Forms, if any.
  */
 function edfgf_record_failure( string $digest_id, string $mode, string $label, string $reason, string $error = '' ): void {
@@ -117,6 +117,8 @@ function edfgf_failure_text( string $reason, string $error = '' ): string {
 			return __( 'None of its forms were found. They may have been deleted.', 'entry-digest-for-gravity-forms' );
 		case 'no_gf':
 			return __( 'Gravity Forms is not active.', 'entry-digest-for-gravity-forms' );
+		case 'rules_inactive':
+			return __( 'It has filter rules, but the Entry Digest Pro add-on that applies them is not running. The digest was held so nobody gets entries the rules leave out. Turn the add-on back on, check its license, or edit the digest to remove the rules.', 'entry-digest-for-gravity-forms' );
 		case 'unreadable':
 			$text = __( 'Gravity Forms could not read the entries.', 'entry-digest-for-gravity-forms' );
 			break;
