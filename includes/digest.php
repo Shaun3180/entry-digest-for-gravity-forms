@@ -117,6 +117,25 @@ function edfgf_resolve_recipients( array $d ): array {
 	return $emails;
 }
 // ════════════════════════════════════════════════════════════════
+//  Gravity Forms date criteria
+// ════════════════════════════════════════════════════════════════
+/**
+ * Convert a UTC datetime string to the format Gravity Forms expects in the
+ * 'start_date' / 'end_date' search criteria.
+ *
+ * GFAPI reads those two values in the SITE timezone and converts them to UTC
+ * itself before comparing them with the stored (UTC) date_created. Passing a UTC
+ * string would shift the window by the site's UTC offset, so entries near its
+ * edges would be missed or reported late. The digest keeps its window in UTC
+ * everywhere else and converts only at the point of the query.
+ *
+ * @param string $utc UTC 'Y-m-d H:i:s'.
+ * @return string The same moment as 'Y-m-d H:i:s' in the site timezone.
+ */
+function edfgf_gf_search_date( string $utc ): string {
+	return get_date_from_gmt( $utc, 'Y-m-d H:i:s' );
+}
+// ════════════════════════════════════════════════════════════════
 //  Main run
 // ════════════════════════════════════════════════════════════════
 function edfgf_run_all_active(): void {
@@ -199,8 +218,8 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 
 	$search_criteria = [
 		'status'     => 'active',
-		'start_date' => $start_date,
-		'end_date'   => $end_date,
+		'start_date' => edfgf_gf_search_date( $start_date ),
+		'end_date'   => edfgf_gf_search_date( $end_date ),
 	];
 	$paging = [ 'offset' => 0, 'page_size' => 2000 ];
 
@@ -372,7 +391,11 @@ function edfgf_count_entries_for( array $form_ids, string $frequency, ?int $days
 			? __( 'past 24 hours', 'entry-digest-for-gravity-forms' )
 			: __( 'past 7 days', 'entry-digest-for-gravity-forms' );
 	}
-	$search = [ 'status' => 'active', 'start_date' => $start_date, 'end_date' => $end_date ];
+	$search = [
+		'status'     => 'active',
+		'start_date' => edfgf_gf_search_date( $start_date ),
+		'end_date'   => edfgf_gf_search_date( $end_date ),
+	];
 
 	$per_form = [];
 	$total    = 0;

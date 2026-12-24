@@ -4,7 +4,7 @@ Tags: gravity forms, entries, export, notifications, digest
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.9.4
+Stable tag: 2.9.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -127,6 +127,9 @@ As many as you like - there is no limit on the number of digests, and each diges
 
 == Changelog ==
 
+= 2.9.5 =
+* Fixed: digests and the live entry-count preview now query the exact period shown in the email. The date window was being shifted by the site's UTC offset, so sites east of UTC received entries late, and sites west of UTC (including all US timezones) could miss entries submitted in the first hours of each period. If your site is west of UTC, check your Gravity Forms entries list for anything earlier digests left out.
+
 = 2.9.4 =
 * Confirmed compatibility with WordPress 7.1 (Tested up to bump).
 
@@ -235,6 +238,9 @@ As many as you like - there is no limit on the number of digests, and each diges
 * Initial release: single scheduled digest with summary block and entry table, daily/weekly delivery.
 
 == Upgrade Notice ==
+
+= 2.9.5 =
+Important fix: the digest date window was shifted by the site's UTC offset, so digests could miss entries or report them late. Update recommended for every site not set to UTC.
 
 = 2.9.1 =
 The "Max entries in email" setting is a free editor option again, send-log retention is a plain filterable default, and submitted values are sanitized earlier. No data changes. Safe to update.
