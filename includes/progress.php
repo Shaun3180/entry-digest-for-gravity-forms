@@ -1,0 +1,110 @@
+<?php
+defined( 'ABSPATH' ) || exit;
+
+// ════════════════════════════════════════════════════════════════
+//  Progress - where each digest's next scheduled period begins
+// ════════════════════════════════════════════════════════════════
+/**
+ * Every scheduled digest starts where the last successful one ended. A run that
+ * fires late, fails to send, or has nobody to send to does not move the marker,
+ * so the next run covers its entries too.
+ *
+ * Markers live in their own option, keyed by digest id, so saving a digest in
+ * the editor can never overwrite one. Each is the Unix time of the first second
+ * that has not been reported yet.
+ *
+ * Only scheduled daily/weekly sends use or move the marker. Send Now, test
+ * sends and one-time sends keep their own windows and leave it alone.
+ */
+
+define( 'EDFGF_PROGRESS_OPTION_KEY', 'edfgf_progress' );
+
+/**
+ * All markers.
+ *
+ * @return array<string,int> Digest id => Unix timestamp.
+ */
+function edfgf_get_progress(): array {
+	$progress = get_option( EDFGF_PROGRESS_OPTION_KEY, [] );
+	return is_array( $progress ) ? array_map( 'intval', $progress ) : [];
+}
+
+/**
+ * Move one digest's marker.
+ */
+function edfgf_set_progress( string $digest_id, int $timestamp ): void {
+	$progress               = edfgf_get_progress();
+	$progress[ $digest_id ] = $timestamp;
+	update_option( EDFGF_PROGRESS_OPTION_KEY, $progress, false );
+}
+
+/**
+ * Whether a digest has a daily or weekly schedule.
+ */
+function edfgf_is_recurring( array $d ): bool {
+	return in_array( $d['frequency'] ?? 'weekly', [ 'daily', 'weekly' ], true );
+}
+
+/**
+ * Length of a digest's normal period, in seconds.
+ */
+function edfgf_period_length( array $d ): int {
+	return ( 'daily' === ( $d['frequency'] ?? 'weekly' ) ) ? DAY_IN_SECONDS : WEEK_IN_SECONDS;
+}
+
+/**
+ * Start of the period for a scheduled run happening at $now.
+ *
+ * With no usable marker (the first run after updating from an older version),
+ * use one normal period, measured from the time the run was due rather than the
+ * time it fired, so a late first run doesn't leave a gap either.
+ */
+function edfgf_scheduled_start( string $digest_id, array $d, int $now ): int {
+	$marker = edfgf_get_progress()[ $digest_id ] ?? 0;
+	if ( $marker > 0 && $marker < $now ) {
+		return $marker;
+	}
+
+	$length = edfgf_period_length( $d );
+	// WordPress schedules the next event before running this one, so the slot
+	// this run belongs to is one period before the next event.
+	$next = (int) wp_next_scheduled( EDFGF_CRON_HOOK, [ $digest_id ] );
+	$due  = $next ? min( $now, $next - $length ) : $now;
+	return $due - $length;
+}
+
+/**
+ * Keep markers in step with the saved digests. Called whenever the schedule is
+ * rebuilt.
+ *
+ *   • A digest that starts (or resumes) a schedule gets a marker one normal
+ *     period before its first send.
+ *   • A paused, deleted or one-time-only digest loses its marker, so resuming
+ *     after a long pause sends a normal digest, not months of old entries.
+ */
+function edfgf_sync_progress(): void {
+	$old = edfgf_get_progress();
+	$new = [];
+	foreach ( edfgf_active_digests() as $id => $d ) {
+		$id = (string) $id;
+		if ( ! edfgf_is_recurring( $d ) ) {
+			continue;
+		}
+		$new[ $id ] = $old[ $id ] ?? ( edfgf_next_run( $d )[0] - edfgf_period_length( $d ) );
+	}
+	if ( $new !== $old ) {
+		update_option( EDFGF_PROGRESS_OPTION_KEY, $new, false );
+	}
+}
+
+/**
+ * Whether a period is clearly longer than the digest's normal one, meaning it
+ * also covers one or more earlier sends that didn't go out.
+ *
+ * @param string $start_date UTC 'Y-m-d H:i:s'.
+ * @param string $end_date   UTC 'Y-m-d H:i:s'.
+ */
+function edfgf_is_catch_up( array $d, string $start_date, string $end_date ): bool {
+	$seconds = strtotime( $end_date . ' UTC' ) - strtotime( $start_date . ' UTC' );
+	return $seconds > 1.5 * edfgf_period_length( $d );
+}

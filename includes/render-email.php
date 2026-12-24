@@ -54,7 +54,9 @@ function edfgf_build_digest_html( array $sections, array $d, int $total_count, s
 		: ( $sections[0]['form']['title'] ?? __( 'Entry digest', 'entry-digest-for-gravity-forms' ) );
 
 	// Subtitle under the big count number.
-	if ( $is_once ) {
+	if ( $is_once || edfgf_is_catch_up( $d, $start_date, $end_date ) ) {
+		// Also used when the period covers earlier sends that didn't go out, where
+		// "today" or "this week" would be wrong.
 		$count_label = _n( 'new entry', 'new entries', $total_count, 'entry-digest-for-gravity-forms' );
 	} elseif ( 'daily' === $cadence ) {
 		$count_label = _n( 'new entry today', 'new entries today', $total_count, 'entry-digest-for-gravity-forms' );
@@ -432,7 +434,9 @@ function edfgf_build_digest_text( array $sections, array $d, int $total_count, s
 		? ( ! empty( $d['label'] ) ? $d['label'] : __( 'Entry digest', 'entry-digest-for-gravity-forms' ) )
 		: ( $sections[0]['form']['title'] ?? __( 'Entry digest', 'entry-digest-for-gravity-forms' ) );
 
-	if ( $is_once ) {
+	if ( $is_once || edfgf_is_catch_up( $d, $start_date, $end_date ) ) {
+		// Also used when the period covers earlier sends that didn't go out, where
+		// "today" or "this week" would be wrong.
 		$count_label = _n( 'new entry', 'new entries', $total_count, 'entry-digest-for-gravity-forms' );
 	} elseif ( 'daily' === $cadence ) {
 		$count_label = _n( 'new entry today', 'new entries today', $total_count, 'entry-digest-for-gravity-forms' );

@@ -144,7 +144,7 @@ function edfgf_render_list( string $notice ): void {
 				'<strong>' . esc_html( wp_timezone_string() ) . '</strong>'
 			);
 			?>
-			<?php esc_html_e( 'Weekly digests cover the past 7 days; daily digests cover the past 24 hours.', 'entry-digest-for-gravity-forms' ); ?>
+			<?php esc_html_e( 'Each scheduled digest starts where the last successful one ended.', 'entry-digest-for-gravity-forms' ); ?>
 		</p>
 
 		<?php
@@ -190,7 +190,7 @@ function edfgf_render_list( string $notice ): void {
 				</form>
 			</div>
 			<p class="description" style="font-size:12px;color:#666;">
-				<?php esc_html_e( '“Sent” means the email was handed to your site’s mailer, not a guarantee it reached the inbox. Showing the most recent sends.', 'entry-digest-for-gravity-forms' ); ?>
+				<?php esc_html_e( '“Sent” means the email was handed to your site’s mailer, not a guarantee it reached the inbox. If a scheduled digest fails, the next one includes its entries. Showing the most recent sends.', 'entry-digest-for-gravity-forms' ); ?>
 			</p>
 		<?php endif; ?>
 

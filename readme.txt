@@ -4,7 +4,7 @@ Tags: gravity forms, entries, export, notifications, digest
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.9.5
+Stable tag: 2.9.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -81,7 +81,7 @@ Under **Forms › Entry Digest** in the WordPress admin (the Gravity Forms menu)
 
 = When are digests sent? =
 
-Digests run on WP-Cron at the day/time you choose, in your site's timezone. Weekly digests cover the previous 7 days; daily digests cover the previous 24 hours. Note that WP-Cron fires on site traffic, so a very low-traffic site may benefit from a real server cron job.
+Digests run on WP-Cron at the day/time you choose, in your site's timezone. Each digest starts where the last successful one ended, so a weekly digest normally covers 7 days and a daily digest 24 hours. If a send runs late or fails, the next one includes the entries it missed. WP-Cron fires on site traffic, so a very low-traffic site may benefit from a real server cron job.
 
 = Can I send a digest just once on a specific date? =
 
@@ -126,6 +126,13 @@ As many as you like - there is no limit on the number of digests, and each diges
 5. Per-form field selection for the entry table.
 
 == Changelog ==
+
+= 2.9.6 =
+* Fixed: each scheduled digest now starts where the last successful one ended. Before, every run looked back exactly 24 hours or 7 days, so entries could be missed when a run fired late or an email failed to send. The next digest now includes them.
+* Fixed: a digest with no valid recipients, or a form whose entries can't be read, no longer uses up its period. Those entries are included next time.
+* Fixed: daily and weekly digests now read up to 10,000 entries per form instead of stopping at 2,000. Developers can change this with the `edfgf_max_entries_per_form` filter.
+* Changed: when a digest covers more than its normal period, its heading says "new entries" instead of "new entries today" or "this week".
+* Send Now, test sends and one-time sends work as before and don't affect the schedule.
 
 = 2.9.5 =
 * Fixed: digests and the live entry-count preview now query the exact period shown in the email. The date window was being shifted by the site's UTC offset, so sites east of UTC received entries late, and sites west of UTC (including all US timezones) could miss entries submitted in the first hours of each period. If your site is west of UTC, check your Gravity Forms entries list for anything earlier digests left out.
@@ -238,6 +245,9 @@ As many as you like - there is no limit on the number of digests, and each diges
 * Initial release: single scheduled digest with summary block and entry table, daily/weekly delivery.
 
 == Upgrade Notice ==
+
+= 2.9.6 =
+Scheduled digests now start where the last successful one ended, so late or failed sends no longer lose entries.
 
 = 2.9.5 =
 Important fix: the digest date window was shifted by the site's UTC offset, so digests could miss entries or report them late. Update recommended for every site not set to UTC.

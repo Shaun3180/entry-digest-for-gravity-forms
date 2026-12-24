@@ -208,7 +208,7 @@ function edfgf_render_editor( string $action, string $notice ): void {
 							</select>
 							<p class="description"><?php
 								/* translators: %s: the words "One-time only" wrapped in an em tag. */
-								printf( esc_html__( 'Weekly covers the past 7 days; daily covers the past 24 hours. Choose %s to send just once on a date you pick below.', 'entry-digest-for-gravity-forms' ), '<em>' . esc_html__( 'One-time only', 'entry-digest-for-gravity-forms' ) . '</em>' ); // phpcs:ignore WordPress.Security.EscapeOutput
+								printf( esc_html__( 'Weekly normally covers 7 days; daily normally covers 24 hours. Choose %s to send just once on a date you pick below.', 'entry-digest-for-gravity-forms' ), '<em>' . esc_html__( 'One-time only', 'entry-digest-for-gravity-forms' ) . '</em>' ); // phpcs:ignore WordPress.Security.EscapeOutput
 							?></p>
 						</td>
 					</tr>
@@ -291,7 +291,7 @@ function edfgf_render_editor( string $action, string $notice ): void {
 							</div>
 							<p class="description"><?php
 								/* translators: %s: a time window such as "past 7 days". */
-								printf( esc_html__( 'How many active entries would be included if this digest ran right now, using your current settings. Updates live as you change them; the real send uses the same rolling window (%s) at send time.', 'entry-digest-for-gravity-forms' ), esc_html( $window_label ) );
+								printf( esc_html__( 'How many active entries came in during the %s, using your current settings. Updates live as you change them. A scheduled send starts where the last successful one ended, so its count can differ.', 'entry-digest-for-gravity-forms' ), esc_html( $window_label ) );
 							?></p>
 						</td>
 					</tr>

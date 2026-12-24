@@ -13,6 +13,7 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
 const EDFGF_OPTION_KEY     = 'edfgf_settings';
 const EDFGF_LOG_OPTION_KEY = 'edfgf_send_log';
+const EDFGF_PROGRESS_OPTION_KEY = 'edfgf_progress';
 const EDFGF_CRON_HOOK      = 'edfgf_run_export';
 
 /**
@@ -22,6 +23,7 @@ const EDFGF_CRON_HOOK      = 'edfgf_run_export';
 function edfgf_uninstall_cleanup() {
 	delete_option( EDFGF_OPTION_KEY );
 	delete_option( EDFGF_LOG_OPTION_KEY );
+	delete_option( EDFGF_PROGRESS_OPTION_KEY );
 
 	// Remove the per-user meta the plugin stores (Pro-panel and overdue-notice
 	// dismissals) for every user on this site, so nothing is left behind.

@@ -135,6 +135,30 @@ function edfgf_resolve_recipients( array $d ): array {
 function edfgf_gf_search_date( string $utc ): string {
 	return get_date_from_gmt( $utc, 'Y-m-d H:i:s' );
 }
+/**
+ * Fetch a form's entries for a search, a page at a time.
+ *
+ * @param int   $form_id     Gravity Forms form ID.
+ * @param array $search      GFAPI search criteria.
+ * @param int   $max_entries Stop after this many, to protect the site's memory.
+ *                           The newest entries are kept.
+ * @return array|WP_Error Entries, newest first, or the error Gravity Forms gave.
+ */
+function edfgf_fetch_entries( int $form_id, array $search, int $max_entries ) {
+	$entries = [];
+	$offset  = 0;
+	do {
+		$size  = min( 2000, $max_entries - $offset );
+		$batch = GFAPI::get_entries( $form_id, $search, null, [ 'offset' => $offset, 'page_size' => $size ] );
+		if ( is_wp_error( $batch ) ) {
+			return $batch;
+		}
+		$batch   = is_array( $batch ) ? $batch : [];
+		$entries = array_merge( $entries, $batch );
+		$offset += $size;
+	} while ( count( $batch ) === $size && $offset < $max_entries );
+	return $entries;
+}
 // ════════════════════════════════════════════════════════════════
 //  Main run
 // ════════════════════════════════════════════════════════════════
@@ -148,7 +172,9 @@ function edfgf_run_all_active(): void {
  * Build and send one digest.
  *
  * @param string $digest_id Digest id.
- * @param string $mode      'recurring' (rolling daily/weekly window) or 'once'
+ * @param string $mode      'recurring' (daily/weekly: a scheduled send starts where
+ *                          the last successful one ended; Send Now and test sends
+ *                          use a rolling window) or 'once'
  *                          (the digest's configured one-time lookback window).
  * @param array  $args      Optional. {
  *     @type string[] $override_to Recipient address(es) to use instead of the
@@ -202,15 +228,21 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 		$subject = sprintf( __( '[Test] %s', 'entry-digest-for-gravity-forms' ), $subject );
 	}
 
-	// Reporting window. Recurring runs use the rolling daily (1 day) / weekly
-	// (7 days) window. A one-time send uses its configured lookback; a lookback
-	// of 0 means "everything up to now" (no lower bound).
-	$end_date = gmdate( 'Y-m-d H:i:s' );
+	// Reporting window. A scheduled run starts where the last successful one
+	// ended and stops at the last full second, so consecutive periods neither
+	// overlap nor leave a gap. Send Now and test sends use the rolling daily
+	// (1 day) / weekly (7 days) window. A one-time send uses its configured
+	// lookback; a lookback of 0 means "everything up to now" (no lower bound).
+	$now             = time();
+	$tracks_progress = ( 'recurring' === $mode && 'scheduled' === $context && ! $is_test && edfgf_is_recurring( $d ) );
+	$end_date        = gmdate( 'Y-m-d H:i:s', $tracks_progress ? $now - 1 : $now );
 	if ( 'once' === $mode ) {
 		$lookback   = max( 0, (int) ( $d['onetime_lookback_days'] ?? 0 ) );
 		$start_date = ( $lookback > 0 )
 			? gmdate( 'Y-m-d H:i:s', strtotime( '-' . $lookback . ' days' ) )
 			: '2000-01-01 00:00:00';
+	} elseif ( $tracks_progress ) {
+		$start_date = gmdate( 'Y-m-d H:i:s', edfgf_scheduled_start( $digest_id, $d, $now ) );
 	} else {
 		$days_back  = ( 'daily' === $d['frequency'] ) ? 1 : 7;
 		$start_date = gmdate( 'Y-m-d H:i:s', strtotime( '-' . $days_back . ' days' ) );
@@ -221,11 +253,24 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 		'start_date' => edfgf_gf_search_date( $start_date ),
 		'end_date'   => edfgf_gf_search_date( $end_date ),
 	];
-	$paging = [ 'offset' => 0, 'page_size' => 2000 ];
+
+	// Where the next scheduled run should start. Gravity Forms converts the end
+	// date back from site time, which can land an hour early when the clocks go
+	// back, so go by what it will really search.
+	$next_start = min( $now, strtotime( get_gmt_from_date( $search_criteria['end_date'] ) . ' UTC' ) + 1 );
+
+	/**
+	 * Filter the most entries a daily or weekly digest reads per form in one run.
+	 *
+	 * @param int   $max_entries Default 10000.
+	 * @param array $d           The digest configuration.
+	 */
+	$max_entries = ( 'once' === $mode ) ? 2000 : max( 1, (int) apply_filters( 'edfgf_max_entries_per_form', 10000, $d ) );
 
 	// Build per-form sections.
-	$sections    = [];
-	$total_count = 0;
+	$sections     = [];
+	$total_count  = 0;
+	$query_failed = false;
 	foreach ( $form_ids as $fid ) {
 		$fid  = (int) $fid;
 		$form = GFAPI::get_form( $fid );
@@ -233,11 +278,12 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 			continue;
 		}
 
-		$entries = GFAPI::get_entries( $fid, $search_criteria, null, $paging );
+		$entries = edfgf_fetch_entries( $fid, $search_criteria, $max_entries );
 		if ( is_wp_error( $entries ) ) {
+			// Send the other forms, but don't count this period as reported.
+			$query_failed = true;
 			continue;
 		}
-		$entries = is_array( $entries ) ? $entries : [];
 
 		/**
 		 * Filter the entries collected for one form before they are rendered.
@@ -282,6 +328,9 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 	// can opt out per digest by setting quiet_behavior to 'skip'. A test send
 	// always delivers so the tester can see exactly what recipients would get.
 	if ( 0 === $total_count && 'skip' === ( $d['quiet_behavior'] ?? 'send' ) && ! $is_test ) {
+		if ( $tracks_progress && ! $query_failed ) {
+			edfgf_set_progress( $digest_id, $next_start );
+		}
 		edfgf_log_record( [
 			'digest_id'  => $digest_id,
 			'label'      => $label,
@@ -340,6 +389,12 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 
 	remove_action( 'phpmailer_init', $set_alt );
 
+	// Move the marker only once the email is on its way. If anything went wrong,
+	// the next run starts from the same place and includes these entries.
+	if ( $sent && $tracks_progress && ! $query_failed ) {
+		edfgf_set_progress( $digest_id, $next_start );
+	}
+
 	foreach ( $tmp_files as $f ) {
 		if ( $f && file_exists( $f ) ) {
 			wp_delete_file( $f );
@@ -360,7 +415,7 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 // ════════════════════════════════════════════════════════════════
 /**
  * Count active entries that would currently be included, per form, using the
- * same rolling window as a real run (daily = 24h, weekly = 7 days).
+ * same rolling window as Send Now (daily = 24h, weekly = 7 days).
  *
  * Add-ons that filter entries can adjust these counts via the
  * 'edfgf_count_entries_for' filter on the returned array.
