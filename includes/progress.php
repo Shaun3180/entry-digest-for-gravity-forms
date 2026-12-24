@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
  * the editor can never overwrite one. Each is the Unix time of the first second
  * that has not been reported yet.
  *
- * Only scheduled daily/weekly sends use or move the marker. Send Now, test
+ * Only scheduled daily, weekly and monthly sends use or move the marker. Send Now, test
  * sends and one-time sends keep their own windows and leave it alone.
  */
 
@@ -42,17 +42,53 @@ function edfgf_set_progress( string $digest_id, int $timestamp ): void {
 }
 
 /**
- * Whether a digest has a daily or weekly schedule.
+ * Whether a digest has a repeating schedule.
  */
 function edfgf_is_recurring( array $d ): bool {
-	return in_array( $d['frequency'] ?? 'weekly', [ 'daily', 'weekly' ], true );
+	return 'none' !== ( $d['frequency'] ?? 'weekly' );
 }
 
 /**
- * Length of a digest's normal period, in seconds.
+ * Length of a digest's normal period, in seconds. For a monthly digest this is
+ * the 30 days that Send Now, tests and previews cover; scheduled sends go by the
+ * calendar.
  */
 function edfgf_period_length( array $d ): int {
-	return ( 'daily' === ( $d['frequency'] ?? 'weekly' ) ) ? DAY_IN_SECONDS : WEEK_IN_SECONDS;
+	$lengths = [ 'daily' => DAY_IN_SECONDS, 'monthly' => 30 * DAY_IN_SECONDS ];
+	return $lengths[ $d['frequency'] ?? 'weekly' ] ?? WEEK_IN_SECONDS;
+}
+
+/**
+ * The scheduled send before the one at $ts.
+ */
+function edfgf_period_start( array $d, int $ts ): int {
+	return ( 'monthly' === ( $d['frequency'] ?? 'weekly' ) )
+		? edfgf_shift_month( $d, $ts, -1 )
+		: $ts - edfgf_period_length( $d );
+}
+
+/**
+ * The scheduled send after the one at $ts, at the same local time.
+ */
+function edfgf_period_end( array $d, int $ts ): int {
+	if ( 'monthly' === ( $d['frequency'] ?? 'weekly' ) ) {
+		return edfgf_shift_month( $d, $ts, 1 );
+	}
+	return ( new DateTime( '@' . $ts ) )
+		->setTimezone( wp_timezone() )
+		->modify( 'daily' === $d['frequency'] ? '+1 day' : '+7 days' )
+		->getTimestamp();
+}
+
+/**
+ * A monthly digest's send time in the month $offset months from the one $ts is in.
+ */
+function edfgf_shift_month( array $d, int $ts, int $offset ): int {
+	$tz     = wp_timezone();
+	$from   = ( new DateTime( '@' . $ts ) )->setTimezone( $tz );
+	$now    = new DateTime( 'now', $tz );
+	$months = 12 * ( (int) $from->format( 'Y' ) - (int) $now->format( 'Y' ) ) + (int) $from->format( 'n' ) - (int) $now->format( 'n' );
+	return edfgf_monthly_timestamp( (int) $d['send_date'], $d['send_time'], $months + $offset );
 }
 
 /**
@@ -68,12 +104,11 @@ function edfgf_scheduled_start( string $digest_id, array $d, int $now ): int {
 		return $marker;
 	}
 
-	$length = edfgf_period_length( $d );
 	// WordPress schedules the next event before running this one, so the slot
 	// this run belongs to is one period before the next event.
 	$next = (int) wp_next_scheduled( EDFGF_CRON_HOOK, [ $digest_id ] );
-	$due  = $next ? min( $now, $next - $length ) : $now;
-	return $due - $length;
+	$due  = $next ? min( $now, edfgf_period_start( $d, $next ) ) : $now;
+	return edfgf_period_start( $d, $due );
 }
 
 /**
@@ -93,7 +128,7 @@ function edfgf_sync_progress(): void {
 		if ( ! edfgf_is_recurring( $d ) ) {
 			continue;
 		}
-		$new[ $id ] = $old[ $id ] ?? ( edfgf_next_run( $d )[0] - edfgf_period_length( $d ) );
+		$new[ $id ] = $old[ $id ] ?? edfgf_period_start( $d, edfgf_next_run( $d )[0] );
 	}
 	if ( $new !== $old ) {
 		update_option( EDFGF_PROGRESS_OPTION_KEY, $new, false );

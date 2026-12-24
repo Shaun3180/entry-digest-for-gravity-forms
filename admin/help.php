@@ -48,7 +48,7 @@ function edfgf_help_tabs_list( WP_Screen $screen ): void {
 		'id'      => 'edfgf-help-overview',
 		'title'   => __( 'How digests work', 'entry-digest-for-gravity-forms' ),
 		'content' =>
-			'<p>' . esc_html__( 'A digest batches your Gravity Forms entries into a single scheduled email rather than sending one notification per submission. Each scheduled run emails a tidy table of everything that came in since the last successful one - normally 24 hours for daily digests and 7 days for weekly ones.', 'entry-digest-for-gravity-forms' ) . '</p>' .
+			'<p>' . esc_html__( 'A digest batches your Gravity Forms entries into a single scheduled email rather than sending one notification per submission. Each scheduled run emails a tidy table of everything that came in since the last successful one - normally a day, a week or a month.', 'entry-digest-for-gravity-forms' ) . '</p>' .
 			'<p>' . esc_html__( 'You can create as many digests as you need - one per form, one per team, or any other split that makes sense. Each digest has its own recipient list, schedule, and field selection.', 'entry-digest-for-gravity-forms' ) . '</p>' .
 			'<p>' . esc_html__( 'Digests run via WP-Cron, which fires when your site receives a page request. If your site has very low traffic, consider setting up a real server cron job that hits wp-cron.php on schedule - your host may offer this, or you can use a free service like cron-job.org.', 'entry-digest-for-gravity-forms' ) . '</p>',
 	] );
@@ -59,7 +59,7 @@ function edfgf_help_tabs_list( WP_Screen $screen ): void {
 		'content' =>
 			'<p><strong>' . esc_html__( 'Edit', 'entry-digest-for-gravity-forms' ) . '</strong> - ' . esc_html__( 'Opens the digest editor to change any settings.', 'entry-digest-for-gravity-forms' ) . '</p>' .
 			'<p><strong>' . esc_html__( 'Duplicate', 'entry-digest-for-gravity-forms' ) . '</strong> - ' . esc_html__( 'Creates a copy of the digest with the same forms, fields, and schedule. The copy starts active with no one-time date, so it is safe to edit before it sends.', 'entry-digest-for-gravity-forms' ) . '</p>' .
-			'<p><strong>' . esc_html__( 'Send Now', 'entry-digest-for-gravity-forms' ) . '</strong> - ' . esc_html__( 'Asks you to confirm, then sends the digest immediately with the past 24 hours (daily) or 7 days (weekly) of entries. This does not affect the next scheduled send, which will include those entries again. Useful for testing with real data or for sending on demand.', 'entry-digest-for-gravity-forms' ) . '</p>' .
+			'<p><strong>' . esc_html__( 'Send Now', 'entry-digest-for-gravity-forms' ) . '</strong> - ' . esc_html__( 'Asks you to confirm, then sends the digest immediately with the past 24 hours (daily), 7 days (weekly) or 30 days (monthly) of entries. This does not affect the next scheduled send, which will include those entries again. Useful for testing with real data or for sending on demand.', 'entry-digest-for-gravity-forms' ) . '</p>' .
 			'<p><strong>' . esc_html__( 'Pause / Resume', 'entry-digest-for-gravity-forms' ) . '</strong> - ' . esc_html__( 'Pausing cancels all scheduled cron events for that digest without deleting it. Resuming re-registers them, and the first digest covers one normal period, not the whole time it was paused. Use this instead of deleting when you want to temporarily stop sends.', 'entry-digest-for-gravity-forms' ) . '</p>' .
 			'<p><strong>' . esc_html__( 'Delete', 'entry-digest-for-gravity-forms' ) . '</strong> - ' . esc_html__( 'Permanently removes the digest and cancels its cron events. This cannot be undone.', 'entry-digest-for-gravity-forms' ) . '</p>',
 	] );
@@ -98,7 +98,8 @@ function edfgf_help_tabs_editor( WP_Screen $screen ): void {
 		'id'      => 'edfgf-help-schedule',
 		'title'   => __( 'Schedule', 'entry-digest-for-gravity-forms' ),
 		'content' =>
-			'<p>' . esc_html__( 'Each scheduled digest covers everything since the last successful one: normally 24 hours for daily digests and 7 days for weekly ones. If a send runs late or fails, the next one picks up the entries it missed.', 'entry-digest-for-gravity-forms' ) . '</p>' .
+			'<p>' . esc_html__( 'Each scheduled digest covers everything since the last successful one: normally a day, a week or a month. If a send runs late or fails, the next one picks up the entries it missed.', 'entry-digest-for-gravity-forms' ) . '</p>' .
+			'<p>' . esc_html__( 'Monthly digests go out on the date you pick, from the 1st to the 28th, or on the last day of the month. For reports that match calendar months exactly, choose the 1st at 12:00 AM.', 'entry-digest-for-gravity-forms' ) . '</p>' .
 			'<p>' . esc_html__( 'A one-time send and a recurring schedule can coexist on the same digest. For example you might want to send a catch-up today and then continue with a regular weekly send from next Monday.', 'entry-digest-for-gravity-forms' ) . '</p>' .
 			'<p>' . esc_html__( 'The one-time lookback controls how far back that single send reaches. Set it to 0 to include every entry right up to the send moment regardless of age. After the one-time send fires, the date field clears itself automatically so it does not run again.', 'entry-digest-for-gravity-forms' ) . '</p>' .
 			'<p>' . esc_html__( 'All times use your site timezone (shown next to the time field). If your site timezone is wrong, fix it under Settings > General before saving a digest schedule.', 'entry-digest-for-gravity-forms' ) . '</p>' .

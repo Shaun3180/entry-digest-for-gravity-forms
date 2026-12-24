@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Entry Digest for Gravity Forms - Daily and Weekly Email Reports
  * Plugin URI:        https://addasitebuilders.com/plugins
- * Description:       Sends scheduled, readable email digests of your Gravity Forms entries - a summary block plus an inline table of submissions - on a daily, weekly, or one-time schedule. Unlimited digests, each covering one or more forms. Find it under Forms › Entry Digest (or Tools › Entry Digest if Gravity Forms is inactive).
- * Version:           2.9.10
+ * Description:       Sends scheduled, readable email digests of your Gravity Forms entries - a summary block plus an inline table of submissions - on a daily, weekly, monthly, or one-time schedule. Unlimited digests, each covering one or more forms. Find it under Forms › Entry Digest (or Tools › Entry Digest if Gravity Forms is inactive).
+ * Version:           2.10.0
  * Requires at least: 6.1
  * Requires PHP:      7.4
  * Author:            Add-A-Site Apps
@@ -16,7 +16,7 @@
 defined( 'ABSPATH' ) || exit;
 
 // ── Constants ────────────────────────────────────────────────────
-define( 'EDFGF_VERSION',         '2.9.10' );
+define( 'EDFGF_VERSION',         '2.10.0' );
 define( 'EDFGF_CRON_HOOK',       'edfgf_run_export' );
 define( 'EDFGF_OPTION_KEY',      'edfgf_settings'   );
 define( 'EDFGF_SCHEMA_VERSION',  2 );
@@ -68,6 +68,7 @@ register_deactivation_hook( __FILE__, function () {
 	delete_option( EDFGF_RECEIVED_OPTION_KEY );
 	delete_option( EDFGF_RUNS_OPTION_KEY );
 	wp_unschedule_hook( EDFGF_CONTINUE_HOOK );
+	wp_unschedule_hook( EDFGF_RETRY_HOOK );
 } );
 
 // Uninstall cleanup is handled by uninstall.php, which WordPress runs only when

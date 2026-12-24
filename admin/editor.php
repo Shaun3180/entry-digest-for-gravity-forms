@@ -61,9 +61,6 @@ function edfgf_render_editor( string $action, string $notice ): void {
 	// Default lookback to "days since the (oldest) form was created".
 	$forms_age     = edfgf_forms_age_days( $d['form_ids'] );
 	$lookback_val  = (int) $d['onetime_lookback_days'] > 0 ? (int) $d['onetime_lookback_days'] : $forms_age;
-	$window_label  = ( 'daily' === $d['frequency'] )
-		? __( 'past 24 hours', 'entry-digest-for-gravity-forms' )
-		: __( 'past 7 days', 'entry-digest-for-gravity-forms' );
 
 	// Shared inline styles for the section cards.
 	$card_style = 'background:#fff;border:1px solid #dcdcde;border-radius:6px;padding:2px 20px 12px;margin:0 0 18px;max-width:900px;';
@@ -204,13 +201,14 @@ function edfgf_render_editor( string $action, string $notice ): void {
 						<th scope="row"><label for="edfgf_freq"><?php esc_html_e( 'Recurring frequency', 'entry-digest-for-gravity-forms' ); ?></label></th>
 						<td>
 							<select id="edfgf_freq" name="edfgf_digest[frequency]">
+								<option value="daily" <?php selected( $d['frequency'], 'daily' ); ?>><?php esc_html_e( 'Daily', 'entry-digest-for-gravity-forms' ); ?></option>
 								<option value="weekly" <?php selected( $d['frequency'], 'weekly' ); ?>><?php esc_html_e( 'Weekly', 'entry-digest-for-gravity-forms' ); ?></option>
-								<option value="daily"  <?php selected( $d['frequency'], 'daily' ); ?>><?php esc_html_e( 'Daily', 'entry-digest-for-gravity-forms' ); ?></option>
-								<option value="none"   <?php selected( $d['frequency'], 'none' ); ?>><?php esc_html_e( 'One-time only (no recurring)', 'entry-digest-for-gravity-forms' ); ?></option>
+								<option value="monthly" <?php selected( $d['frequency'], 'monthly' ); ?>><?php esc_html_e( 'Monthly', 'entry-digest-for-gravity-forms' ); ?></option>
+								<option value="none" <?php selected( $d['frequency'], 'none' ); ?>><?php esc_html_e( 'One-time only (no recurring)', 'entry-digest-for-gravity-forms' ); ?></option>
 							</select>
 							<p class="description"><?php
 								/* translators: %s: the words "One-time only" wrapped in an em tag. */
-								printf( esc_html__( 'Weekly normally covers 7 days; daily normally covers 24 hours. Choose %s to send just once on a date you pick below.', 'entry-digest-for-gravity-forms' ), '<em>' . esc_html__( 'One-time only', 'entry-digest-for-gravity-forms' ) . '</em>' ); // phpcs:ignore WordPress.Security.EscapeOutput
+								printf( esc_html__( 'Each digest covers the time since the last one: normally a day, a week or a month. Choose %s to send just once on a date you pick below.', 'entry-digest-for-gravity-forms' ), '<em>' . esc_html__( 'One-time only', 'entry-digest-for-gravity-forms' ) . '</em>' ); // phpcs:ignore WordPress.Security.EscapeOutput
 							?></p>
 						</td>
 					</tr>
@@ -222,6 +220,17 @@ function edfgf_render_editor( string $action, string $notice ): void {
 								<option value="<?php echo esc_attr( $day ); ?>" <?php selected( $d['send_day'], $day ); ?>><?php echo esc_html( edfgf_day_label( $day ) ); ?></option>
 							<?php endforeach; ?>
 						</select> <span class="description"><?php esc_html_e( 'Weekly only.', 'entry-digest-for-gravity-forms' ); ?></span></td>
+					</tr>
+
+					<tr class="edfgf-monthly-row">
+						<th scope="row"><label for="edfgf_date"><?php esc_html_e( 'Send date', 'entry-digest-for-gravity-forms' ); ?></label></th>
+						<td><select id="edfgf_date" name="edfgf_digest[send_date]">
+							<?php for ( $date = 1; $date <= 28; $date++ ) : ?>
+								<option value="<?php echo (int) $date; ?>" <?php selected( $d['send_date'], $date ); ?>><?php echo (int) $date; ?></option>
+							<?php endfor; ?>
+							<option value="31" <?php selected( $d['send_date'], 31 ); ?>><?php esc_html_e( 'Last day of the month', 'entry-digest-for-gravity-forms' ); ?></option>
+						</select>
+						<p class="description"><?php esc_html_e( 'For reports that match calendar months exactly, choose 1 and set the send time to 12:00 AM.', 'entry-digest-for-gravity-forms' ); ?></p></td>
 					</tr>
 
 					<tr class="edfgf-recurring-row">
@@ -292,8 +301,7 @@ function edfgf_render_editor( string $action, string $notice ): void {
 								<em><?php esc_html_e( 'Calculating…', 'entry-digest-for-gravity-forms' ); ?></em>
 							</div>
 							<p class="description"><?php
-								/* translators: %s: a time window such as "past 7 days". */
-								printf( esc_html__( 'How many active entries came in during the %s, using your current settings. Updates live as you change them. A scheduled send starts where the last successful one ended, so its count can differ.', 'entry-digest-for-gravity-forms' ), esc_html( $window_label ) );
+								esc_html_e( 'How many active entries came in during that time, using your current settings. Updates live as you change them. A scheduled send starts where the last successful one ended, so its count can differ.', 'entry-digest-for-gravity-forms' );
 							?></p>
 						</td>
 					</tr>

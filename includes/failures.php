@@ -141,7 +141,11 @@ function edfgf_failure_text( string $reason, string $error = '' ): string {
 /**
  * What happens to the entries of a failed send. Plain text.
  */
-function edfgf_failure_next_step( string $key ): string {
+function edfgf_failure_next_step( string $key, string $reason = '' ): string {
+	$d = edfgf_get_digest( explode( ':', $key )[0] );
+	if ( $d && 'monthly' === $d['frequency'] && false === strpos( $key, ':once' ) && 'partial' !== $reason ) {
+		return __( 'It will try again once a day for up to a week. If it still can\'t be sent, the next monthly digest will include the missed entries.', 'entry-digest-for-gravity-forms' );
+	}
 	return ( false !== strpos( $key, ':once' ) )
 		? __( 'One-time sends are not retried. To send it again, edit the digest and pick a new date.', 'entry-digest-for-gravity-forms' )
 		: __( 'The next scheduled digest will include the missed entries.', 'entry-digest-for-gravity-forms' );
@@ -199,7 +203,7 @@ function edfgf_send_failure_alert(): void {
 		$lines[] = '' !== $f['label'] ? $f['label'] : __( 'Untitled digest', 'entry-digest-for-gravity-forms' );
 		$lines[] = '  ' . wp_date( 'M j, Y g:i A', $f['last'] );
 		$lines[] = '  ' . edfgf_failure_text( $f['reason'], $f['error'] );
-		$lines[] = '  ' . edfgf_failure_next_step( (string) $key );
+		$lines[] = '  ' . edfgf_failure_next_step( (string) $key, $f['reason'] );
 		$lines[] = '';
 	}
 	$lines[] = __( 'See your digests and recent sends:', 'entry-digest-for-gravity-forms' );
@@ -262,7 +266,7 @@ function edfgf_maybe_show_failure_notice(): void {
 				}
 				?>):
 				<?php echo esc_html( edfgf_failure_text( $f['reason'], $f['error'] ) ); ?><br>
-				<?php echo esc_html( edfgf_failure_next_step( (string) $key ) ); ?>
+				<?php echo esc_html( edfgf_failure_next_step( (string) $key, $f['reason'] ) ); ?>
 			</p>
 		<?php endforeach; ?>
 		<?php if ( $is_dashboard ) : ?>

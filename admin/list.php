@@ -33,7 +33,7 @@ function edfgf_render_list( string $notice ): void {
 				<span class="dashicons dashicons-email-alt" style="font-size:48px;width:48px;height:48px;color:#7c3aed;"></span>
 				<h2 style="margin:16px 0 8px;"><?php esc_html_e( 'Set up your first digest', 'entry-digest-for-gravity-forms' ); ?></h2>
 				<p style="color:#555;max-width:420px;margin:0 auto 20px;">
-					<?php esc_html_e( 'A digest bundles new Gravity Forms entries into one scheduled email - daily or weekly - so you get a clean summary instead of a flood of individual notifications.', 'entry-digest-for-gravity-forms' ); ?>
+					<?php esc_html_e( 'A digest bundles new Gravity Forms entries into one scheduled email - daily, weekly or monthly - so you get a clean summary instead of a flood of individual notifications.', 'entry-digest-for-gravity-forms' ); ?>
 				</p>
 				<a href="<?php echo esc_url( $base_url . '&action=new' ); ?>" class="button button-primary button-hero"><?php esc_html_e( 'Create your first digest', 'entry-digest-for-gravity-forms' ); ?></a>
 			</div>
@@ -88,6 +88,12 @@ function edfgf_render_list( string $notice ): void {
 						} elseif ( 'weekly' === $d['frequency'] ) {
 							/* translators: 1: weekday name; 2: time of day. */
 							$parts[] = esc_html( sprintf( __( 'Weekly %1$s %2$s', 'entry-digest-for-gravity-forms' ), edfgf_day_label( $d['send_day'] ), $d['send_time'] ) );
+						} elseif ( 'monthly' === $d['frequency'] && $d['send_date'] > 28 ) {
+							/* translators: %s: time of day, e.g. 08:00. */
+							$parts[] = esc_html( sprintf( __( 'Monthly, last day, %s', 'entry-digest-for-gravity-forms' ), $d['send_time'] ) );
+						} elseif ( 'monthly' === $d['frequency'] ) {
+							/* translators: 1: day of the month, 1 to 28; 2: time of day. */
+							$parts[] = esc_html( sprintf( __( 'Monthly, day %1$d, %2$s', 'entry-digest-for-gravity-forms' ), $d['send_date'], $d['send_time'] ) );
 						}
 						if ( ! empty( $d['onetime_at'] ) ) {
 							$once_dt = DateTime::createFromFormat( 'Y-m-d H:i', $d['onetime_at'], wp_timezone() );

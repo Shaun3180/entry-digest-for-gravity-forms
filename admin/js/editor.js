@@ -66,7 +66,8 @@
 		function sync() {
 			var f = freq.value;
 			show( '.edfgf-weekly-row', f === 'weekly' );                     // send day: weekly only
-			show( '.edfgf-recurring-row', f === 'daily' || f === 'weekly' ); // recurring send time
+			show( '.edfgf-monthly-row', f === 'monthly' );                   // send date: monthly only
+			show( '.edfgf-recurring-row', f !== 'none' );                    // recurring send time
 			show( '.edfgf-onetime-row', !! ( onetime && onetime.value ) );   // lookback: only with a date
 		}
 		freq.addEventListener( 'change', sync );

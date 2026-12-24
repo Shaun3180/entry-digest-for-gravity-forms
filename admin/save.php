@@ -56,9 +56,10 @@ function edfgf_handle_save(): array {
 	$d['form_ids'] = $form_ids;
 
 	// Schedule.
-	$d['frequency'] = in_array( $raw['frequency'] ?? '', [ 'daily', 'weekly', 'none' ], true ) ? $raw['frequency'] : $def['frequency'];
+	$d['frequency'] = in_array( $raw['frequency'] ?? '', [ 'daily', 'weekly', 'monthly', 'none' ], true ) ? $raw['frequency'] : $def['frequency'];
 	$valid_days     = [ 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday' ];
 	$d['send_day']  = in_array( $raw['send_day'] ?? '', $valid_days, true ) ? $raw['send_day'] : $def['send_day'];
+	$d['send_date'] = edfgf_clean_send_date( $raw['send_date'] ?? $def['send_date'] );
 	$time           = sanitize_text_field( $raw['send_time'] ?? $def['send_time'] );
 	$d['send_time'] = preg_match( '/^\d{2}:\d{2}$/', $time ) ? $time : $def['send_time'];
 

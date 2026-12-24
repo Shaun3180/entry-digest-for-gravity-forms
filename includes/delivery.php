@@ -327,6 +327,10 @@ function edfgf_finish_run( array $run, string $status, string $reason = '', stri
 			edfgf_clear_failure( $run['digest_id'], $run['mode'] );
 		} elseif ( '' !== $reason && 'manual' !== $run['context'] ) {
 			edfgf_record_failure( $run['digest_id'], $run['mode'], $run['label'], $reason, $detail );
+			// Not when it went out without one form: a retry would send everyone another.
+			if ( 'scheduled' === $run['context'] && 'partial' !== $reason ) {
+				edfgf_schedule_retry( $run['digest_id'] );
+			}
 		}
 	}
 	return [ 'status' => $status, 'error' => $error, 'sent' => $run['sent'], 'total' => $run['total'] ];
@@ -347,7 +351,7 @@ function edfgf_collect_period( array $d, string $mode, string $start_date, strin
 	];
 
 	/**
-	 * Filter the most entries a daily or weekly digest reads per form in one run.
+	 * Filter the most entries a repeating digest reads per form in one run.
 	 *
 	 * @param int   $max_entries Default 10000.
 	 * @param array $d           The digest configuration.

@@ -4,15 +4,15 @@ Tags: gravity forms, email reports, scheduled reports, notifications, digest
 Requires at least: 6.1
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.9.10
+Stable tag: 2.10.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Get Gravity Forms entries in one daily or weekly email instead of one email per submission. Any number of forms and recipients, free.
+Get Gravity Forms entries in one daily, weekly or monthly email instead of one email per submission. Any number of forms and recipients, free.
 
 == Description ==
 
-**Entry Digest sends your Gravity Forms entries as one scheduled email report.** Instead of an email for every submission, you get a daily or weekly summary: how many entries came in, and a table of what people wrote.
+**Entry Digest sends your Gravity Forms entries as one scheduled email report.** Instead of an email for every submission, you get a daily, weekly or monthly summary: how many entries came in, and a table of what people wrote.
 
 Pick your forms, choose the fields to show, add the people who need it, and set a day and time. No code and no outside service needed.
 
@@ -20,13 +20,13 @@ Pick your forms, choose the fields to show, add the people who need it, and set 
 
 * **Busy contact and request forms** - read the week in one email instead of digging through dozens.
 * **Event registrations and sign-ups** - send organizers a fresh list every morning.
-* **Managers and clients** - keep people informed without giving them a WordPress login.
+* **Managers and clients** - send a monthly report without giving anyone a WordPress login.
 * **Applications and nominations** - schedule one email with every entry for the day after the deadline.
 
 = What you get for free =
 
 * **Unlimited digests, forms and recipients.** Put several forms in one email, or set up a separate digest for each team.
-* **Daily, weekly or one-time sending** at the time you choose, in your site's timezone.
+* **Daily, weekly, monthly or one-time sending** at the time you choose, in your site's timezone.
 * **Only the fields you want.** Choose the columns for each form.
 * **Readable answers.** Lists, checkboxes, products and file uploads show as normal text, not raw data.
 * **Private copies.** Each person gets their own email and can't see who else receives it.
@@ -38,6 +38,7 @@ Pick your forms, choose the fields to show, add the people who need it, and set 
 = Built so entries don't go missing =
 
 * Each digest starts where the last successful one ended. If a send is late or fails, the next one includes the entries it missed.
+* If a monthly digest fails, it tries again once a day for up to a week, so nobody waits a month.
 * If a scheduled digest fails, the site admin gets an email and a dashboard notice saying why.
 * A log shows recent sends: when, how many entries, to whom, and whether they were sent.
 * You get a warning if WordPress's scheduler has stopped running on your site.
@@ -91,7 +92,7 @@ Yes, any email address works. Turn off **Entry links** for those digests, since 
 
 = Can I get a monthly report? =
 
-Repeating digests are daily or weekly. For a longer period, schedule a one-time digest and choose how many days back it should go.
+Yes. Choose **Monthly** and pick a date from the 1st to the 28th, or the last day of the month. For a report that matches the calendar month exactly, choose 1 and set the time to 12:00 AM.
 
 = Can I attach a CSV or Excel file? =
 
@@ -107,7 +108,7 @@ You choose for each digest: send a short "no new entries" note, which is the def
 
 = What happens if a digest fails to send? =
 
-Its entries are included in the next one. The site admin is also emailed the reason, and it shows in the dashboard and under **Recent sends**.
+Its entries are included in the next one. Monthly digests also try again once a day for up to a week. The site admin is also emailed the reason, and it shows in the dashboard and under **Recent sends**.
 
 = My digest didn't arrive. What should I check? =
 
@@ -120,10 +121,16 @@ Its entries are included in the next one. The site admin is also emailed the rea
 1. The email your team gets: a count, the dates it covers, and a table for each form.
 2. All your digests in one place, with a log of recent sends.
 3. Choose the forms and who gets the email.
-4. Send it daily, weekly, or once on a date you pick.
+4. Send it daily, weekly, monthly, or once on a date you pick.
 5. Show only the fields that matter for each form.
 
 == Changelog ==
+
+= 2.10.0 =
+* New: monthly digests. Send on any date from the 1st to the 28th, or on the last day of the month.
+* New: a monthly digest sent on the 1st at 12:00 AM covers exactly the previous calendar month, even if WordPress runs it a little late.
+* New: if a monthly digest can't be sent, it tries again once a day for up to a week, and only for people who haven't received it.
+* Fixed: running a digest's scheduled event by hand late in the evening, with a tool such as WP-CLI, no longer skips the next day's digest.
 
 = 2.9.10 =
 * Fixed: digests keep their send time when the clocks change. Before, they were sent an hour early or late until any digest was saved. Digests that are already off are corrected when you update. Changing the site's timezone now updates send times right away too.

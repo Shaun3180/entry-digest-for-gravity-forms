@@ -19,6 +19,7 @@ const EDFGF_RECEIVED_OPTION_KEY = 'edfgf_received';
 const EDFGF_RUNS_OPTION_KEY     = 'edfgf_runs';
 const EDFGF_CONTINUE_HOOK       = 'edfgf_continue_send';
 const EDFGF_SCHEDULE_VERSION_KEY = 'edfgf_schedule_version';
+const EDFGF_RETRY_HOOK          = 'edfgf_retry_digest';
 const EDFGF_CRON_HOOK      = 'edfgf_run_export';
 
 /**
@@ -34,6 +35,7 @@ function edfgf_uninstall_cleanup() {
 	delete_option( EDFGF_RUNS_OPTION_KEY );
 	delete_option( EDFGF_SCHEDULE_VERSION_KEY );
 	wp_unschedule_hook( EDFGF_CONTINUE_HOOK );
+	wp_unschedule_hook( EDFGF_RETRY_HOOK );
 
 	// Remove the per-user meta the plugin stores (Pro-panel, overdue-notice
 	// and failure-notice dismissals) for every user on this site, so nothing is left behind.

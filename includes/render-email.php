@@ -25,6 +25,25 @@ function edfgf_hex_to_rgba( string $hex, float $alpha ): string {
 }
 
 /**
+ * Words that follow the number of entries, such as "new entries this week".
+ */
+function edfgf_count_label( int $count, array $d, string $start_date, string $end_date, string $mode ): string {
+	$frequency = (string) ( $d['frequency'] ?? 'weekly' );
+	if ( 'once' === $mode || edfgf_is_catch_up( $d, $start_date, $end_date ) ) {
+		// Also used when the period covers earlier sends that didn't go out, where
+		// "today" or "this week" would be wrong.
+		return _n( 'new entry', 'new entries', $count, 'entry-digest-for-gravity-forms' );
+	}
+	if ( 'daily' === $frequency ) {
+		return _n( 'new entry today', 'new entries today', $count, 'entry-digest-for-gravity-forms' );
+	}
+	if ( 'monthly' === $frequency ) {
+		return _n( 'new entry in the past month', 'new entries in the past month', $count, 'entry-digest-for-gravity-forms' );
+	}
+	return _n( 'new entry this week', 'new entries this week', $count, 'entry-digest-for-gravity-forms' );
+}
+
+/**
  * Build the full HTML email body for a digest run.
  *
  * @param array  $sections    [ [ form, entries, field_map, count ], ... ]
@@ -36,33 +55,19 @@ function edfgf_hex_to_rgba( string $hex, float $alpha ): string {
  */
 function edfgf_build_digest_html( array $sections, array $d, int $total_count, string $start_date, string $end_date, string $mode = 'recurring' ): string {
 	$is_once    = ( 'once' === $mode );
-	$cadence    = $is_once ? 'one-time' : ( ( 'daily' === $d['frequency'] ) ? 'daily' : 'weekly' );
+	$cadence    = $is_once ? 'none' : (string) $d['frequency'];
 	// A "whole history" one-time send uses a sentinel start date; show it as open-ended.
 	$open_ended = $is_once && ( strtotime( $start_date ) <= strtotime( '2000-01-02 00:00:00' ) );
 	$period     = $open_ended
 		/* translators: %s: an end date/time. */
 		? sprintf( __( 'All entries through %s', 'entry-digest-for-gravity-forms' ), edfgf_local_datetime( $end_date ) )
 		: edfgf_local_datetime( $start_date ) . ' &ndash; ' . edfgf_local_datetime( $end_date );
-	$cadence_label = $is_once
-		? __( 'One-time', 'entry-digest-for-gravity-forms' )
-		: ( ( 'daily' === $cadence )
-			? __( 'Daily', 'entry-digest-for-gravity-forms' )
-			: __( 'Weekly', 'entry-digest-for-gravity-forms' ) );
 	$multi_form = count( $sections ) > 1;
 	$title      = $multi_form
 		? ( ! empty( $d['label'] ) ? $d['label'] : __( 'Entry digest', 'entry-digest-for-gravity-forms' ) )
 		: ( $sections[0]['form']['title'] ?? __( 'Entry digest', 'entry-digest-for-gravity-forms' ) );
 
-	// Subtitle under the big count number.
-	if ( $is_once || edfgf_is_catch_up( $d, $start_date, $end_date ) ) {
-		// Also used when the period covers earlier sends that didn't go out, where
-		// "today" or "this week" would be wrong.
-		$count_label = _n( 'new entry', 'new entries', $total_count, 'entry-digest-for-gravity-forms' );
-	} elseif ( 'daily' === $cadence ) {
-		$count_label = _n( 'new entry today', 'new entries today', $total_count, 'entry-digest-for-gravity-forms' );
-	} else {
-		$count_label = _n( 'new entry this week', 'new entries this week', $total_count, 'entry-digest-for-gravity-forms' );
-	}
+	$count_label = edfgf_count_label( $total_count, $d, $start_date, $end_date, $mode );
 	if ( $multi_form ) {
 		$n_forms = count( $sections );
 		/* translators: %d: number of forms. */
@@ -164,7 +169,7 @@ function edfgf_build_digest_html( array $sections, array $d, int $total_count, s
 				<div style="color:<?php echo esc_attr( $header_subtle ); ?>;font-size:13px;margin-top:2px;">
 					<?php
 					/* translators: %s: cadence label such as Daily, Weekly, or One-time. */
-					printf( esc_html__( 'Entry digest · %s', 'entry-digest-for-gravity-forms' ), esc_html( $cadence_label ) );
+					printf( esc_html__( 'Entry digest · %s', 'entry-digest-for-gravity-forms' ), esc_html( edfgf_frequency_label( $cadence ) ) );
 					?>
 				</div>
 			</div>
@@ -233,6 +238,12 @@ function edfgf_build_digest_html( array $sections, array $d, int $total_count, s
 				} elseif ( 'daily' === $cadence ) {
 					/* translators: %s: time of day, e.g. 08:00. */
 					printf( esc_html__( 'Delivered daily at %s.', 'entry-digest-for-gravity-forms' ), esc_html( $d['send_time'] ) );
+				} elseif ( 'monthly' === $cadence && $d['send_date'] > 28 ) {
+					/* translators: %s: time of day, e.g. 08:00. */
+					printf( esc_html__( 'Delivered on the last day of each month at %s.', 'entry-digest-for-gravity-forms' ), esc_html( $d['send_time'] ) );
+				} elseif ( 'monthly' === $cadence ) {
+					/* translators: 1: day of the month, 1 to 28; 2: time of day. */
+					printf( esc_html__( 'Delivered monthly on day %1$d at %2$s.', 'entry-digest-for-gravity-forms' ), (int) $d['send_date'], esc_html( $d['send_time'] ) );
 				} else {
 					/* translators: 1: weekday name; 2: time of day. */
 					printf( esc_html__( 'Delivered every %1$s at %2$s.', 'entry-digest-for-gravity-forms' ), esc_html( edfgf_day_label( $d['send_day'] ) ), esc_html( $d['send_time'] ) );
@@ -462,7 +473,6 @@ function edfgf_render_section_table( array $sec, array $d, bool $multi_form, str
  */
 function edfgf_build_digest_text( array $sections, array $d, int $total_count, string $start_date, string $end_date, string $mode = 'recurring' ): string {
 	$is_once    = ( 'once' === $mode );
-	$cadence    = $is_once ? 'one-time' : ( ( 'daily' === ( $d['frequency'] ?? 'weekly' ) ) ? 'daily' : 'weekly' );
 	$open_ended = $is_once && ( strtotime( $start_date ) <= strtotime( '2000-01-02 00:00:00' ) );
 	$period     = $open_ended
 		/* translators: %s: an end date/time. */
@@ -474,15 +484,7 @@ function edfgf_build_digest_text( array $sections, array $d, int $total_count, s
 		? ( ! empty( $d['label'] ) ? $d['label'] : __( 'Entry digest', 'entry-digest-for-gravity-forms' ) )
 		: ( $sections[0]['form']['title'] ?? __( 'Entry digest', 'entry-digest-for-gravity-forms' ) );
 
-	if ( $is_once || edfgf_is_catch_up( $d, $start_date, $end_date ) ) {
-		// Also used when the period covers earlier sends that didn't go out, where
-		// "today" or "this week" would be wrong.
-		$count_label = _n( 'new entry', 'new entries', $total_count, 'entry-digest-for-gravity-forms' );
-	} elseif ( 'daily' === $cadence ) {
-		$count_label = _n( 'new entry today', 'new entries today', $total_count, 'entry-digest-for-gravity-forms' );
-	} else {
-		$count_label = _n( 'new entry this week', 'new entries this week', $total_count, 'entry-digest-for-gravity-forms' );
-	}
+	$count_label = edfgf_count_label( $total_count, $d, $start_date, $end_date, $mode );
 
 	$lines   = [];
 	$lines[] = $title;

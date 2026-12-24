@@ -24,10 +24,10 @@ function edfgf_ajax_entry_count(): void {
 
 	$form_ids = array_values( array_unique( array_map( 'intval', (array) ( $raw['form_ids'] ?? [] ) ) ) );
 	$form_ids = array_values( array_filter( $form_ids, static fn( $f ) => $f > 0 ) );
-	$frequency = in_array( $raw['frequency'] ?? '', [ 'daily', 'weekly', 'none' ], true ) ? $raw['frequency'] : 'weekly';
+	$frequency = in_array( $raw['frequency'] ?? '', [ 'daily', 'weekly', 'monthly', 'none' ], true ) ? $raw['frequency'] : 'weekly';
 
 	// With no recurring schedule (one-time only), preview the one-time lookback
-	// window instead of a rolling daily/weekly one.
+	// window instead of the rolling one.
 	$override = ( 'none' === $frequency ) ? max( 0, (int) ( $raw['onetime_lookback_days'] ?? 0 ) ) : null;
 
 	$result = edfgf_count_entries_for( $form_ids, $frequency, $override );

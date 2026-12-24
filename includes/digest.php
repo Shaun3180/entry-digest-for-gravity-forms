@@ -206,7 +206,7 @@ function edfgf_run_all_active(): void {
  * Build and send one digest.
  *
  * @param string $digest_id Digest id.
- * @param string $mode      'recurring' (daily/weekly: a scheduled send starts where
+ * @param string $mode      'recurring' (a scheduled send starts where
  *                          the last successful one ended; Send Now and test sends
  *                          use a rolling window) or 'once'
  *                          (the digest's configured one-time lookback window).
@@ -216,6 +216,8 @@ function edfgf_run_all_active(): void {
  *                                 that never contacts the real recipients.
  *     @type string   $context     Log context: 'scheduled' | 'one-time' |
  *                                 'manual' | 'test'. Defaults based on $mode.
+ *     @type bool     $is_retry    A second try at a monthly digest: only for people
+ *                                 who haven't received it yet.
  * }
  * @return array{status:string,error:string,sent:int,total:int} Status is the log
  *               status ('sent', 'failed', 'skipped' or 'no_recipients'), or
@@ -287,8 +289,8 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 
 	// Reporting window. A scheduled run starts where the last successful one
 	// ended and stops at the last full second, so consecutive periods neither
-	// overlap nor leave a gap. Send Now and test sends use the rolling daily
-	// (1 day) / weekly (7 days) window. A one-time send uses its configured
+	// overlap nor leave a gap. Send Now and test sends use a rolling window
+	// (1, 7 or 30 days). A one-time send uses its configured
 	// lookback; a lookback of 0 means "everything up to now" (no lower bound).
 	$now             = time();
 	$run['end_date'] = gmdate( 'Y-m-d H:i:s', $run['tracks'] ? $now - 1 : $now );
@@ -301,6 +303,14 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 		$start = $now - edfgf_period_length( $d );
 	}
 
+	// A monthly digest stops at the time it was due, however late WordPress runs it,
+	// so that one sent at midnight on the 1st covers exactly one calendar month.
+	$due      = $run['tracks'] ? edfgf_monthly_due( $d ) : 0;
+	$is_retry = ! empty( $args['is_retry'] );
+	if ( $due && $due < $now && ( $due > $start || $is_retry ) ) {
+		$run['end_date'] = gmdate( 'Y-m-d H:i:s', $due - 1 );
+	}
+
 	// Gravity Forms converts the end date back from site time, which can land an
 	// hour early when the clocks go back, so go by what it will really search.
 	$run['next_start'] = min( $now, strtotime( get_gmt_from_date( edfgf_gf_search_date( $run['end_date'] ) ) . ' UTC' ) + 1 );
@@ -308,6 +318,15 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 	$run['todo'] = $run['tracks']
 		? edfgf_recipient_starts( $digest_id, $recipients, $start )
 		: array_fill_keys( $recipients, $start );
+
+	if ( $is_retry ) {
+		$run['todo'] = array_filter( $run['todo'], static fn( $from ) => $from < $due );
+		if ( ! $run['todo'] ) {
+			return [ 'status' => 'skipped', 'error' => '', 'sent' => 0, 'total' => 0 ];
+		}
+		$run['to']    = implode( ', ', array_keys( $run['todo'] ) );
+		$run['total'] = count( $run['todo'] );
+	}
 
 	return edfgf_deliver( $run, $d );
 }
@@ -327,13 +346,13 @@ function edfgf_blocking_problem( array $d ): string {
 // ════════════════════════════════════════════════════════════════
 /**
  * Count active entries that would currently be included, per form, using the
- * same rolling window as Send Now (daily = 24h, weekly = 7 days).
+ * same rolling window as Send Now (daily = 24h, weekly = 7 days, monthly = 30 days).
  *
  * Add-ons that filter entries can adjust these counts via the
  * 'edfgf_count_entries_for' filter on the returned array.
  *
  * @param int[]  $form_ids  Selected form IDs.
- * @param string $frequency 'daily' | 'weekly'.
+ * @param string $frequency 'daily' | 'weekly' | 'monthly'.
  *
  * @return array{per_form: array<string,int>, total: int, days_back: int, window: string}
  */
@@ -352,11 +371,9 @@ function edfgf_count_entries_for( array $form_ids, string $frequency, ?int $days
 			? sprintf( _n( 'past %d day', 'past %d days', $days_back, 'entry-digest-for-gravity-forms' ), $days_back )
 			: __( 'whole history', 'entry-digest-for-gravity-forms' );
 	} else {
-		$days_back  = ( 'daily' === $frequency ) ? 1 : 7;
+		$days_back  = (int) ( edfgf_period_length( [ 'frequency' => $frequency ] ) / DAY_IN_SECONDS );
 		$start_date = gmdate( 'Y-m-d H:i:s', strtotime( '-' . $days_back . ' days' ) );
-		$window     = ( 1 === $days_back )
-			? __( 'past 24 hours', 'entry-digest-for-gravity-forms' )
-			: __( 'past 7 days', 'entry-digest-for-gravity-forms' );
+		$window     = edfgf_window_label( $frequency );
 	}
 	$search = [
 		'status'     => 'active',

@@ -3,6 +3,8 @@ defined( 'ABSPATH' ) || exit;
 
 // Plugin version that last checked the schedule after an update.
 define( 'EDFGF_SCHEDULE_VERSION_KEY', 'edfgf_schedule_version' );
+define( 'EDFGF_MONTHLY_SCHEDULE', 'edfgf_monthly' );
+define( 'EDFGF_RETRY_HOOK', 'edfgf_retry_digest' );
 
 // ── Scheduling helpers ───────────────────────────────────────────
 /**
@@ -46,17 +48,56 @@ function edfgf_onetime_timestamp( string $onetime_at ): int {
 }
 
 /**
+ * A digest's send time in the month that is $offset months from now.
+ *
+ * A date the month doesn't have (the 31st in June, say) becomes its last day.
+ */
+function edfgf_monthly_timestamp( int $date, string $time, int $offset ): int {
+	$month = ( new DateTime( 'now', wp_timezone() ) )
+		->modify( 'first day of this month' )
+		->modify( sprintf( '%+d months', $offset ) );
+	$month->setDate( (int) $month->format( 'Y' ), (int) $month->format( 'n' ), min( $date, (int) $month->format( 't' ) ) );
+	return $month->modify( $time )->getTimestamp();
+}
+
+/**
+ * Timestamp for the next $date of a month at $time (site timezone).
+ */
+function edfgf_next_monthly_timestamp( int $date, string $time ): int {
+	$this_month = edfgf_monthly_timestamp( $date, $time, 0 );
+	return ( $this_month > time() ) ? $this_month : edfgf_monthly_timestamp( $date, $time, 1 );
+}
+
+/**
  * Compute the next recurring run timestamp + WP recurrence slug for a digest.
- * Only meaningful when frequency is 'daily' or 'weekly'.
+ * Only meaningful when the digest has a recurring frequency.
  *
  * @return array{0:int,1:string} [ timestamp, recurrence ]
  */
 function edfgf_next_run( array $d ): array {
-	if ( 'daily' === ( $d['frequency'] ?? 'weekly' ) ) {
-		return [ edfgf_next_daily_timestamp( $d['send_time'] ), 'daily' ];
+	switch ( $d['frequency'] ?? 'weekly' ) {
+		case 'daily':
+			return [ edfgf_next_daily_timestamp( $d['send_time'] ), 'daily' ];
+		case 'monthly':
+			return [ edfgf_next_monthly_timestamp( (int) $d['send_date'], $d['send_time'] ), EDFGF_MONTHLY_SCHEDULE ];
+		default:
+			return [ edfgf_next_weekly_timestamp( $d['send_day'], $d['send_time'] ), 'weekly' ];
 	}
-	return [ edfgf_next_weekly_timestamp( $d['send_day'], $d['send_time'] ), 'weekly' ];
 }
+
+/**
+ * WordPress needs a fixed interval to repeat an event. Months vary, so this one is
+ * only a stand-in: every run puts the next one on the right date (see
+ * edfgf_correct_next_run()).
+ */
+function edfgf_add_monthly_schedule( $schedules ) {
+	$schedules[ EDFGF_MONTHLY_SCHEDULE ] = [
+		'interval' => 30 * DAY_IN_SECONDS,
+		'display'  => 'Monthly (Entry Digest)', // Not translated: this can run before translations load.
+	];
+	return $schedules;
+}
+add_filter( 'cron_schedules', 'edfgf_add_monthly_schedule' ); // phpcs:ignore WordPress.WP.CronInterval.CronSchedulesInterval
 
 /**
  * Remove every scheduled instance of our cron hook, regardless of args.
@@ -77,7 +118,7 @@ function edfgf_unschedule_all(): void {
 
 /**
  * Re-sync all cron events. Each active digest may have up to two events:
- *   • a recurring event (when frequency is daily/weekly), args [ id ]
+ *   • a recurring event (unless it is one-time only), args [ id ]
  *   • a one-time event (when onetime_at is set and still in the future),
  *     args [ id, 'once' ] so the handler can tell them apart.
  */
@@ -89,7 +130,7 @@ function edfgf_reschedule_all(): void {
 		$id = (string) $id;
 
 		// Recurring schedule.
-		if ( in_array( $d['frequency'] ?? 'weekly', [ 'daily', 'weekly' ], true ) ) {
+		if ( edfgf_is_recurring( $d ) ) {
 			[ $ts, $recurrence ] = edfgf_next_run( $d );
 			wp_schedule_event( $ts, $recurrence, EDFGF_CRON_HOOK, [ $id ] );
 		}
@@ -120,11 +161,8 @@ function edfgf_correct_next_run( string $digest_id ): void {
 
 	// If this period's digest just went out early, the chosen time is still to
 	// come today. Skip it, so people don't get a second digest an hour later.
-	if ( $next - $ts > edfgf_period_length( $d ) / 2 ) {
-		$ts = ( new DateTime( '@' . $ts ) )
-			->setTimezone( wp_timezone() )
-			->modify( 'daily' === $recurrence ? '+1 day' : '+7 days' )
-			->getTimestamp();
+	if ( $ts - time() < 3 * HOUR_IN_SECONDS && $next - $ts > edfgf_period_length( $d ) / 2 ) {
+		$ts = edfgf_period_end( $d, $ts );
 	}
 
 	if ( $ts !== $next ) {
@@ -180,6 +218,41 @@ function edfgf_cron_handler( $digest_id = null, $mode = 'recurring' ): void {
 	// recurring schedule on the same digest is left untouched.
 	if ( 'once' === $mode ) {
 		edfgf_clear_onetime( $digest_id );
+	}
+}
+
+add_action( EDFGF_RETRY_HOOK, 'edfgf_retry_digest' );
+
+/**
+ * When the current period of a monthly digest ended: its latest scheduled send
+ * time. 0 for other digests.
+ */
+function edfgf_monthly_due( array $d ): int {
+	$next = (int) wp_next_scheduled( EDFGF_CRON_HOOK, [ (string) $d['id'] ] );
+	return ( $next && 'monthly' === $d['frequency'] ) ? edfgf_period_start( $d, $next ) : 0;
+}
+
+/**
+ * Try a failed monthly digest again tomorrow, for up to a week. Daily and weekly
+ * digests just catch up next time, but a month is too long to wait.
+ */
+function edfgf_schedule_retry( string $digest_id ): void {
+	$d   = edfgf_active_digests()[ $digest_id ] ?? null;
+	$due = $d ? edfgf_monthly_due( $d ) : 0;
+	if ( $due && time() - $due < 6.5 * DAY_IN_SECONDS ) {
+		wp_clear_scheduled_hook( EDFGF_RETRY_HOOK, [ $digest_id ] );
+		wp_schedule_single_event( time() + DAY_IN_SECONDS, EDFGF_RETRY_HOOK, [ $digest_id ] );
+	}
+}
+
+/**
+ * Cron: send last month's digest to whoever still hasn't received it.
+ */
+function edfgf_retry_digest( $digest_id ): void {
+	$digest_id = (string) $digest_id;
+	$d         = edfgf_active_digests()[ $digest_id ] ?? null;
+	if ( $d && edfgf_monthly_due( $d ) ) {
+		edfgf_run_digest( $digest_id, 'recurring', [ 'is_retry' => true ] );
 	}
 }
 

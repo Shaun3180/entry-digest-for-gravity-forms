@@ -33,6 +33,37 @@ function edfgf_day_label( string $day ): string {
 	return $map[ strtolower( $day ) ] ?? ucfirst( $day );
 }
 
+/**
+ * Limit a monthly send date to 1-28, or 31 for "last day of the month".
+ */
+function edfgf_clean_send_date( $date ): int {
+	$date = (int) $date;
+	return $date > 28 ? 31 : max( 1, $date );
+}
+
+/**
+ * Name of a digest's frequency, such as "Weekly".
+ */
+function edfgf_frequency_label( string $frequency ): string {
+	$map = [
+		'daily'   => __( 'Daily', 'entry-digest-for-gravity-forms' ),
+		'monthly' => __( 'Monthly', 'entry-digest-for-gravity-forms' ),
+		'none'    => __( 'One-time', 'entry-digest-for-gravity-forms' ),
+	];
+	return $map[ $frequency ] ?? __( 'Weekly', 'entry-digest-for-gravity-forms' );
+}
+
+/**
+ * The stretch of time that Send Now, tests and the entry preview cover.
+ */
+function edfgf_window_label( string $frequency ): string {
+	$map = [
+		'daily'   => __( 'past 24 hours', 'entry-digest-for-gravity-forms' ),
+		'monthly' => __( 'past 30 days', 'entry-digest-for-gravity-forms' ),
+	];
+	return $map[ $frequency ] ?? __( 'past 7 days', 'entry-digest-for-gravity-forms' );
+}
+
 // ── Default settings ─────────────────────────────────────────────
 /**
  * Defaults for a single digest configuration.
@@ -46,9 +77,10 @@ function edfgf_digest_defaults(): array {
 		'roles'         => [],             // Add-on: WP roles whose members also receive the digest.
 		'reply_to'      => '',             // Optional Reply-To address; '' means use the mailer default.
 		'email_subject' => __( 'Your Gravity Forms entry digest', 'entry-digest-for-gravity-forms' ),
-		'frequency'     => 'weekly',       // 'weekly' | 'daily' | 'none' (none = no recurring digest; one-time only)
+		'frequency'     => 'weekly',       // 'weekly' | 'daily' | 'monthly' | 'none' (none = no recurring digest; one-time only)
 		'paused'        => false,          // true = keep config but stop all scheduled sends (manual Send Now / test still work)
 		'send_day'      => 'monday',       // used only when frequency = weekly
+		'send_date'     => 1,              // used only when frequency = monthly: 1-28, or 31 for the last day of the month
 		'send_time'     => '08:00',        // time-of-day for recurring sends (site timezone)
 		'onetime_at'    => '',             // optional one-time send: 'Y-m-d H:i' in site timezone, or '' for none
 		'onetime_lookback_days' => 0,      // entries window for the one-time send; 0 = everything up to the send moment
@@ -91,9 +123,10 @@ function edfgf_normalize_digest( array $d, string $id = '' ): array {
 	$out['to_email']      = (string) $out['to_email'];
 	$out['reply_to']      = (string) $out['reply_to'];
 	$out['email_subject'] = (string) $out['email_subject'];
-	$out['frequency']     = in_array( $out['frequency'], [ 'daily', 'weekly', 'none' ], true ) ? $out['frequency'] : 'weekly';
+	$out['frequency']     = in_array( $out['frequency'], [ 'daily', 'weekly', 'monthly', 'none' ], true ) ? $out['frequency'] : 'weekly';
 	$out['paused']        = ! empty( $out['paused'] );
 	$out['send_day']      = (string) $out['send_day'];
+	$out['send_date']     = edfgf_clean_send_date( $out['send_date'] );
 	$out['send_time']     = (string) $out['send_time'];
 
 	// One-time send: keep only a well-formed 'Y-m-d H:i' string; anything else clears it.
