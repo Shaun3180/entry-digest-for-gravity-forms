@@ -4,7 +4,7 @@ Tags: gravity forms, entries, export, notifications, digest
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.9.6
+Stable tag: 2.9.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -109,7 +109,7 @@ The digest list screen shows a **Recent sends** table: each scheduled, one-time,
 
 = Why didn't my digest arrive? =
 
-Digests use your site's `wp_mail()` setup. If other WordPress emails aren't being delivered, a transactional email/SMTP plugin usually resolves it. The plugin logs delivery problems to your PHP error log, and the **Recent sends** table on the digest list shows the status of each recent run.
+Digests use your site's `wp_mail()` setup. If other WordPress emails aren't being delivered, a transactional email/SMTP plugin usually resolves it. When a scheduled or one-time digest fails, the site admin gets an email and a dashboard notice saying why, and the **Recent sends** table on the digest list shows the status of each recent run.
 
 If the scheduler itself isn't firing - common on very low-traffic sites, or when WP-Cron is disabled without a real server cron to replace it - the digest list shows a warning when a scheduled send is overdue, with guidance on how to fix it.
 
@@ -126,6 +126,12 @@ As many as you like - there is no limit on the number of digests, and each diges
 5. Per-form field selection for the entry table.
 
 == Changelog ==
+
+= 2.9.7 =
+* New: when a scheduled or one-time digest fails, the site admin gets an email saying what went wrong. Several failures at once are combined into one email, and you get at most one a week per digest while the problem lasts. Developers can change or turn off the recipient with the `edfgf_failure_alert_to` filter.
+* New: failed digests also show a notice on the dashboard and the digest list, in case the site can't send email at all.
+* New: the "Recent sends" log shows the reason a digest failed.
+* Fixed: Send Now and test sends now tell you when the email could not be sent, instead of always reporting success.
 
 = 2.9.6 =
 * Fixed: each scheduled digest now starts where the last successful one ended. Before, every run looked back exactly 24 hours or 7 days, so entries could be missed when a run fired late or an email failed to send. The next digest now includes them.
@@ -245,6 +251,9 @@ As many as you like - there is no limit on the number of digests, and each diges
 * Initial release: single scheduled digest with summary block and entry table, daily/weekly delivery.
 
 == Upgrade Notice ==
+
+= 2.9.7 =
+You are now told, by email and in the dashboard, when a digest fails to send.
 
 = 2.9.6 =
 Scheduled digests now start where the last successful one ended, so late or failed sends no longer lose entries.

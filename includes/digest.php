@@ -183,15 +183,14 @@ function edfgf_run_all_active(): void {
  *     @type string   $context     Log context: 'scheduled' | 'one-time' |
  *                                 'manual' | 'test'. Defaults based on $mode.
  * }
+ * @return array{status:string,error:string} The log status ('sent', 'failed',
+ *                                           'skipped' or 'no_recipients'), and
+ *                                           what went wrong, if anything.
  */
-function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array $args = [] ): void {
-	if ( ! class_exists( 'GFAPI' ) ) {
-		return;
-	}
-
+function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array $args = [] ): array {
 	$d = edfgf_get_digest( $digest_id );
 	if ( ! $d ) {
-		return;
+		return [ 'status' => 'failed', 'error' => __( 'Digest not found.', 'entry-digest-for-gravity-forms' ) ];
 	}
 
 	// A test send overrides the recipient list and always delivers (so the tester
@@ -202,6 +201,34 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 
 	$form_ids = (array) $d['form_ids'];
 
+	// Every way out of this function goes through here: log the run, then record
+	// or clear the failure. Only unattended sends are recorded, because nobody is
+	// there to see the result.
+	$finish = static function ( string $status, int $count, string $to, string $reason = '', string $detail = '' ) use ( $digest_id, $mode, $label, $context, $is_test ): array {
+		$error = '' !== $reason ? edfgf_failure_text( $reason, $detail ) : '';
+		edfgf_log_record( [
+			'digest_id'  => $digest_id,
+			'label'      => $label,
+			'count'      => $count,
+			'recipients' => $to,
+			'status'     => $status,
+			'context'    => $context,
+			'error'      => $error,
+		] );
+		if ( ! $is_test ) {
+			if ( '' === $reason && ( 'sent' === $status || 'manual' !== $context ) ) {
+				edfgf_clear_failure( $digest_id, $mode );
+			} elseif ( '' !== $reason && 'manual' !== $context ) {
+				edfgf_record_failure( $digest_id, $mode, $label, $reason, $detail );
+			}
+		}
+		return [ 'status' => $status, 'error' => $error ];
+	};
+
+	if ( ! class_exists( 'GFAPI' ) ) {
+		return $finish( 'failed', 0, '', 'no_gf' );
+	}
+
 	if ( $is_test ) {
 		$recipients = array_values( array_unique( array_filter(
 			array_map( 'trim', (array) $args['override_to'] ),
@@ -211,15 +238,7 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 		$recipients = edfgf_resolve_recipients( $d );
 	}
 	if ( empty( $recipients ) ) {
-		edfgf_log_record( [
-			'digest_id'  => $digest_id,
-			'label'      => $label,
-			'count'      => 0,
-			'recipients' => '',
-			'status'     => 'no_recipients',
-			'context'    => $context,
-		] );
-		return;
+		return $finish( 'no_recipients', 0, '', 'no_recipients' );
 	}
 	$to      = implode( ', ', $recipients );
 	$subject = ! empty( $d['email_subject'] ) ? $d['email_subject'] : __( 'Your Gravity Forms entry digest', 'entry-digest-for-gravity-forms' );
@@ -271,6 +290,7 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 	$sections     = [];
 	$total_count  = 0;
 	$query_failed = false;
+	$query_error  = '';
 	foreach ( $form_ids as $fid ) {
 		$fid  = (int) $fid;
 		$form = GFAPI::get_form( $fid );
@@ -282,6 +302,7 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 		if ( is_wp_error( $entries ) ) {
 			// Send the other forms, but don't count this period as reported.
 			$query_failed = true;
+			$query_error  = edfgf_clean_error( $entries->get_error_message() );
 			continue;
 		}
 
@@ -312,15 +333,7 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 	}
 
 	if ( empty( $sections ) ) {
-		edfgf_log_record( [
-			'digest_id'  => $digest_id,
-			'label'      => $label,
-			'count'      => 0,
-			'recipients' => $to,
-			'status'     => 'failed',
-			'context'    => $context,
-		] );
-		return;
+		return $finish( 'failed', 0, $to, $query_failed ? 'unreadable' : 'no_forms', $query_error );
 	}
 
 	// Graceful when quiet: by default a 0-entry period still sends a tidy
@@ -331,15 +344,7 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 		if ( $tracks_progress && ! $query_failed ) {
 			edfgf_set_progress( $digest_id, $next_start );
 		}
-		edfgf_log_record( [
-			'digest_id'  => $digest_id,
-			'label'      => $label,
-			'count'      => 0,
-			'recipients' => $to,
-			'status'     => 'skipped',
-			'context'    => $context,
-		] );
-		return;
+		return $finish( 'skipped', 0, $to, $query_failed ? 'partial' : '', $query_error );
 	}
 
 	// Compose HTML.
@@ -375,6 +380,15 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 	};
 	add_action( 'phpmailer_init', $set_alt );
 
+	// Keep the mailer's own explanation if this send fails.
+	$mail_error = '';
+	$on_failure = static function ( $wp_error ) use ( &$mail_error ) {
+		if ( is_wp_error( $wp_error ) ) {
+			$mail_error = edfgf_clean_error( $wp_error->get_error_message() );
+		}
+	};
+	add_action( 'wp_mail_failed', $on_failure );
+
 	$sent = wp_mail(
 		$to,
 		$subject,
@@ -388,6 +402,7 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 	);
 
 	remove_action( 'phpmailer_init', $set_alt );
+	remove_action( 'wp_mail_failed', $on_failure );
 
 	// Move the marker only once the email is on its way. If anything went wrong,
 	// the next run starts from the same place and includes these entries.
@@ -401,14 +416,10 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 		}
 	}
 
-	edfgf_log_record( [
-		'digest_id'  => $digest_id,
-		'label'      => $label,
-		'count'      => $total_count,
-		'recipients' => $to,
-		'status'     => $sent ? 'sent' : 'failed',
-		'context'    => $context,
-	] );
+	if ( ! $sent ) {
+		return $finish( 'failed', $total_count, $to, 'mail', $mail_error );
+	}
+	return $finish( 'sent', $total_count, $to, $query_failed ? 'partial' : '', $query_error );
 }
 // ════════════════════════════════════════════════════════════════
 //  Live entry-count preview (admin editor)

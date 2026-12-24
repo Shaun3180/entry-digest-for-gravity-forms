@@ -161,7 +161,7 @@ function edfgf_render_list( string $notice ): void {
 						<th style="width:80px;"><?php esc_html_e( 'Entries', 'entry-digest-for-gravity-forms' ); ?></th>
 						<th><?php esc_html_e( 'Recipients', 'entry-digest-for-gravity-forms' ); ?></th>
 						<th style="width:90px;"><?php esc_html_e( 'Type', 'entry-digest-for-gravity-forms' ); ?></th>
-						<th style="width:140px;"><?php esc_html_e( 'Status', 'entry-digest-for-gravity-forms' ); ?></th>
+						<th style="width:220px;"><?php esc_html_e( 'Status', 'entry-digest-for-gravity-forms' ); ?></th>
 					</tr>
 				</thead>
 				<tbody>
@@ -178,7 +178,11 @@ function edfgf_render_list( string $notice ): void {
 							<td><?php echo esc_html( number_format_i18n( (int) $row['count'] ) ); ?></td>
 							<td><?php echo esc_html( $row['recipients'] ?: '-' ); ?></td>
 							<td><?php echo esc_html( edfgf_log_context_label( (string) $row['context'] ) ); ?></td>
-							<td><strong style="color:<?php echo esc_attr( $st_color ); ?>;"><?php echo esc_html( $st_label ); ?></strong></td>
+							<td><strong style="color:<?php echo esc_attr( $st_color ); ?>;"><?php echo esc_html( $st_label ); ?></strong>
+								<?php if ( ! empty( $row['error'] ) ) : ?>
+									<br><span style="font-size:12px;color:#50575e;"><?php echo esc_html( $row['error'] ); ?></span>
+								<?php endif; ?>
+							</td>
 						</tr>
 					<?php endforeach; ?>
 				</tbody>

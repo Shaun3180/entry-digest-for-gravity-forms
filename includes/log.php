@@ -49,6 +49,7 @@ function edfgf_get_log(): array {
  *     @type string $recipients Comma-separated recipients actually used.
  *     @type string $status     'sent' | 'failed' | 'skipped' | 'no_recipients'.
  *     @type string $context    'scheduled' | 'one-time' | 'manual' | 'test'.
+ *     @type string $error      What went wrong, in plain language, or ''.
  * }
  */
 function edfgf_log_record( array $record ): void {
@@ -60,6 +61,7 @@ function edfgf_log_record( array $record ): void {
 		'recipients' => '',
 		'status'     => 'sent',
 		'context'    => 'scheduled',
+		'error'      => '',
 	] );
 
 	// Coerce to safe, compact scalars before storing.
@@ -70,6 +72,7 @@ function edfgf_log_record( array $record ): void {
 	$record['recipients'] = (string) $record['recipients'];
 	$record['status']     = (string) $record['status'];
 	$record['context']    = (string) $record['context'];
+	$record['error']      = (string) $record['error'];
 
 	$log = edfgf_get_log();
 	array_unshift( $log, $record );

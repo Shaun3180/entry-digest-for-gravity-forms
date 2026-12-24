@@ -81,6 +81,7 @@ function edfgf_unschedule_all(): void {
 function edfgf_reschedule_all(): void {
 	edfgf_unschedule_all();
 	edfgf_sync_progress();
+	edfgf_sync_failures();
 	foreach ( edfgf_active_digests() as $id => $d ) {
 		$id = (string) $id;
 

@@ -75,7 +75,8 @@ function edfgf_help_tabs_list( WP_Screen $screen ): void {
 			'<li>' . esc_html__( 'A mail-logging plugin (e.g. WP Mail SMTP or Post SMTP) to see whether wp_mail even fired.', 'entry-digest-for-gravity-forms' ) . '</li>' .
 			'<li>' . esc_html__( 'Your host\'s mail logs or a transactional mail service (SendGrid, Mailgun, etc.) if one is configured.', 'entry-digest-for-gravity-forms' ) . '</li>' .
 			'</ol>' .
-			'<p>' . esc_html__( '"Skipped" appears when a digest found no new entries and its "When there are no new entries" setting is set to skip. "No entries" means it sent a quiet-period notification instead.', 'entry-digest-for-gravity-forms' ) . '</p>',
+			'<p>' . esc_html__( '"Skipped" appears when a digest found no new entries and its "When there are no new entries" setting is set to skip. "No entries" means it sent a quiet-period notification instead.', 'entry-digest-for-gravity-forms' ) . '</p>' .
+			'<p>' . esc_html__( 'When a scheduled or one-time digest fails, the site\'s administration email address gets a message saying why, at most once a week per digest. A notice also appears here and on the dashboard until the digest sends.', 'entry-digest-for-gravity-forms' ) . '</p>',
 	] );
 }
 

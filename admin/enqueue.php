@@ -12,7 +12,7 @@ defined( 'ABSPATH' ) || exit;
  *   - admin/js/list.js    : digest list screen - destructive-action confirms and
  *                           the optional Pro upsell panel behavior.
  *   - admin/js/notices.js : dashboard + digest list screen - dismiss handling for
- *                           the overdue-cron admin notice.
+ *                           the overdue-cron and failed-digest notices.
  *
  * The page lives at admin.php?page=edfgf-entry-digest (or
  * tools.php?page=edfgf-entry-digest when Gravity Forms is inactive).
@@ -102,6 +102,7 @@ function edfgf_enqueue_admin_assets(): void {
 		wp_localize_script( 'edfgf-notices', 'EDFGF_NOTICE', [
 			'url'   => admin_url( 'admin-ajax.php' ),
 			'nonce' => wp_create_nonce( 'edfgf_dismiss_overdue_notice' ),
+			'failureNonce' => wp_create_nonce( 'edfgf_dismiss_failure_notice' ),
 		] );
 	}
 }
