@@ -2,8 +2,8 @@
  * Entry Digest for Gravity Forms - digest list screen behavior.
  *
  * Handles two things on the digest list screen:
- *   1. A confirmation prompt before destructive form submissions (delete a
- *      digest, clear the send log). Forms opt in with class="edfgf-confirm" and
+ *   1. A confirmation prompt before form submissions that can't be undone (send
+ *      a digest now, delete one, clear the send log). Forms opt in with class="edfgf-confirm" and
  *      a data-confirm message.
  *   2. The optional "Entry Digest Pro" upsell panel: remembering its
  *      collapsed/expanded state (per browser) and the "Hide this for a year"
@@ -15,7 +15,7 @@
 ( function () {
 	'use strict';
 
-	// 1. Confirm before submitting destructive forms.
+	// 1. Confirm before submitting forms that can't be undone.
 	document.querySelectorAll( 'form.edfgf-confirm' ).forEach( function ( form ) {
 		form.addEventListener( 'submit', function ( e ) {
 			var msg = form.getAttribute( 'data-confirm' );

@@ -106,7 +106,7 @@ function edfgf_render_list( string $notice ): void {
 									<br><span style="font-size:12px;color:#d63638;"><?php esc_html_e( 'On hold: its filter rules are not being applied. Edit the digest to fix this.', 'entry-digest-for-gravity-forms' ); ?></span>
 								<?php endif; ?>
 							</td>
-							<td><?php echo esc_html( implode( ', ', $form_names ) ); ?></td>
+							<td><?php echo esc_html( $form_names ? implode( ', ', $form_names ) : __( '- none -', 'entry-digest-for-gravity-forms' ) ); ?></td>
 							<td><?php echo esc_html( $rcpts ? implode( ', ', $rcpts ) : __( '- none -', 'entry-digest-for-gravity-forms' ) ); ?></td>
 							<td><?php echo wp_kses_post( $sched ); ?></td>
 							<td><?php echo esc_html( $next_fmt ); ?></td>
@@ -117,7 +117,15 @@ function edfgf_render_list( string $notice ): void {
 									<input type="hidden" name="digest_id" value="<?php echo esc_attr( $id ); ?>">
 									<button type="submit" name="edfgf_duplicate_digest" class="button button-small"><?php esc_html_e( 'Duplicate', 'entry-digest-for-gravity-forms' ); ?></button>
 								</form>
-								<form method="post" style="display:inline;">
+								<?php
+								$send_confirm = sprintf(
+									/* translators: 1: digest name; 2: number of people. */
+									_n( 'Send "%1$s" to %2$d person now?', 'Send "%1$s" to %2$d people now?', count( $rcpts ), 'entry-digest-for-gravity-forms' ),
+									$d['label'] ?: __( 'Untitled digest', 'entry-digest-for-gravity-forms' ),
+									count( $rcpts )
+								);
+								?>
+								<form method="post" style="display:inline;" class="edfgf-confirm" data-confirm="<?php echo esc_attr( $send_confirm ); ?>">
 									<?php wp_nonce_field( 'edfgf_send_now' ); ?>
 									<input type="hidden" name="digest_id" value="<?php echo esc_attr( $id ); ?>">
 									<button type="submit" name="edfgf_send_now" class="button button-small"><?php esc_html_e( 'Send Now', 'entry-digest-for-gravity-forms' ); ?></button>

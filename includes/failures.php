@@ -37,7 +37,7 @@ function edfgf_failure_key( string $digest_id, string $mode ): string {
 /**
  * Record a failed send and queue the alert email.
  *
- * @param string $reason 'mail' | 'no_recipients' | 'no_forms' | 'unreadable' | 'partial' | 'no_gf' | 'rules_inactive'.
+ * @param string $reason 'mail' | 'no_recipients' | 'no_forms' | 'unreadable' | 'partial' | 'no_gf' | 'rules_inactive' | 'some_failed'.
  * @param string $error  Technical detail from the mailer or Gravity Forms, if any.
  */
 function edfgf_record_failure( string $digest_id, string $mode, string $label, string $reason, string $error = '' ): void {
@@ -114,7 +114,7 @@ function edfgf_failure_text( string $reason, string $error = '' ): string {
 		case 'no_recipients':
 			return __( 'It has no valid recipients.', 'entry-digest-for-gravity-forms' );
 		case 'no_forms':
-			return __( 'None of its forms were found. They may have been deleted.', 'entry-digest-for-gravity-forms' );
+			return __( 'It has no forms, or none of them were found. They may have been deleted.', 'entry-digest-for-gravity-forms' );
 		case 'no_gf':
 			return __( 'Gravity Forms is not active.', 'entry-digest-for-gravity-forms' );
 		case 'rules_inactive':
@@ -122,6 +122,9 @@ function edfgf_failure_text( string $reason, string $error = '' ): string {
 		case 'unreadable':
 			$text = __( 'Gravity Forms could not read the entries.', 'entry-digest-for-gravity-forms' );
 			break;
+		case 'some_failed':
+			/* translators: %s: email addresses, then the error if there is one. */
+			return sprintf( __( 'Some people did not get it: %s', 'entry-digest-for-gravity-forms' ), $error );
 		case 'partial':
 			$text = __( 'It was sent without at least one form, because Gravity Forms could not read that form\'s entries.', 'entry-digest-for-gravity-forms' );
 			break;

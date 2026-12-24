@@ -63,6 +63,11 @@ function edfgf_handle_save_request(): void {
 	check_admin_referer( 'edfgf_save_digest' );
 
 	$saved = edfgf_handle_save();
+	if ( ! $saved['saved'] ) {
+		$back = $saved['is_new'] ? [ 'action' => 'new' ] : [ 'action' => 'edit', 'digest' => rawurlencode( $saved['id'] ) ];
+		wp_safe_redirect( add_query_arg( $back + [ 'edfgf_saved' => 'no_form' ], edfgf_page_url() ) );
+		exit;
+	}
 	wp_safe_redirect( add_query_arg(
 		[
 			'action'       => 'edit',
@@ -133,10 +138,14 @@ function edfgf_admin_router(): void {
 	if ( isset( $_GET['edfgf_saved'] ) ) {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display flag set by our own redirect; performs no action.
 		$saved_flag = sanitize_key( wp_unslash( $_GET['edfgf_saved'] ) );
-		$notice     = edfgf_notice( 'created' === $saved_flag
-			? __( 'Digest created.', 'entry-digest-for-gravity-forms' )
-			: __( 'Digest saved.', 'entry-digest-for-gravity-forms' )
-		);
+		if ( 'no_form' === $saved_flag ) {
+			$notice = edfgf_notice( __( 'Your changes were not saved. Choose at least one form, then save again.', 'entry-digest-for-gravity-forms' ), 'error' );
+		} else {
+			$notice = edfgf_notice( 'created' === $saved_flag
+				? __( 'Digest created.', 'entry-digest-for-gravity-forms' )
+				: __( 'Digest saved.', 'entry-digest-for-gravity-forms' )
+			);
+		}
 	}
 
 	if ( isset( $_POST['edfgf_delete_digest'] ) && check_admin_referer( 'edfgf_delete_digest' ) ) {
@@ -213,6 +222,14 @@ function edfgf_admin_router(): void {
  * @param string $success HTML to show when the email was sent.
  */
 function edfgf_result_notice( array $result, string $success ): string {
+	if ( 'sending' === $result['status'] ) {
+		return edfgf_notice( sprintf(
+			/* translators: 1: number of people already emailed; 2: total number of people. */
+			__( 'Sending: %1$d of %2$d people so far. The rest are going out in the background.', 'entry-digest-for-gravity-forms' ),
+			$result['sent'],
+			$result['total']
+		), 'info' );
+	}
 	if ( 'skipped' === $result['status'] && '' === $result['error'] ) {
 		return edfgf_notice( __( 'Nothing was sent: there are no new entries, and this digest is set to stay quiet when that happens.', 'entry-digest-for-gravity-forms' ), 'info' );
 	}

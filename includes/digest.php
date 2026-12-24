@@ -217,74 +217,73 @@ function edfgf_run_all_active(): void {
  *     @type string   $context     Log context: 'scheduled' | 'one-time' |
  *                                 'manual' | 'test'. Defaults based on $mode.
  * }
- * @return array{status:string,error:string} The log status ('sent', 'failed',
- *                                           'skipped' or 'no_recipients'), and
- *                                           what went wrong, if anything.
+ * @return array{status:string,error:string,sent:int,total:int} Status is the log
+ *               status ('sent', 'failed', 'skipped' or 'no_recipients'), or
+ *               'sending' if WP-Cron will send the rest of a long list.
  */
 function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array $args = [] ): array {
 	$d = edfgf_get_digest( $digest_id );
 	if ( ! $d ) {
-		return [ 'status' => 'failed', 'error' => __( 'Digest not found.', 'entry-digest-for-gravity-forms' ) ];
+		return [ 'status' => 'failed', 'error' => __( 'Digest not found.', 'entry-digest-for-gravity-forms' ), 'sent' => 0, 'total' => 0 ];
 	}
 
 	// A test send overrides the recipient list and always delivers (so the tester
 	// sees the result even during a quiet period).
 	$is_test = ! empty( $args['override_to'] );
 	$context = (string) ( $args['context'] ?? ( 'once' === $mode ? 'one-time' : 'scheduled' ) );
-	$label   = (string) ( $d['label'] ?? '' );
 
-	$form_ids = (array) $d['form_ids'];
+	// Everything needed to send this digest, or to carry on with it later.
+	$run = [
+		'digest_id'    => $digest_id,
+		'mode'         => $mode,
+		'context'      => $context,
+		'is_test'      => $is_test,
+		'label'        => (string) ( $d['label'] ?? '' ),
+		// Whether this run uses and moves the digest's progress marker.
+		'tracks'       => ( 'recurring' === $mode && 'scheduled' === $context && ! $is_test && edfgf_is_recurring( $d ) ),
+		'end_date'     => '',    // UTC 'Y-m-d H:i:s'.
+		'next_start'   => 0,     // Where the next scheduled run should start.
+		'todo'         => [],    // Email => start of that person's period (Unix time).
+		'failed'       => [],    // Emails that could not be sent.
+		'to'           => '',    // Everyone, for the log.
+		'total'        => 0,     // How many people that is.
+		'sent'         => 0,
+		'count'        => 0,     // Entries, for the log.
+		'error'        => '',
+		'query_failed' => false,
+		'query_error'  => '',
+		'started'      => false,
+		'stalls'       => 0,     // Times it was picked up without sending anything.
+	];
 
-	// Every way out of this function goes through here: log the run, then record
-	// or clear the failure. Only unattended sends are recorded, because nobody is
-	// there to see the result.
-	$finish = static function ( string $status, int $count, string $to, string $reason = '', string $detail = '' ) use ( $digest_id, $mode, $label, $context, $is_test ): array {
-		$error = '' !== $reason ? edfgf_failure_text( $reason, $detail ) : '';
-		edfgf_log_record( [
-			'digest_id'  => $digest_id,
-			'label'      => $label,
-			'count'      => $count,
-			'recipients' => $to,
-			'status'     => $status,
-			'context'    => $context,
-			'error'      => $error,
-		] );
-		if ( ! $is_test ) {
-			if ( '' === $reason && ( 'sent' === $status || 'manual' !== $context ) ) {
-				edfgf_clear_failure( $digest_id, $mode );
-			} elseif ( '' !== $reason && 'manual' !== $context ) {
-				edfgf_record_failure( $digest_id, $mode, $label, $reason, $detail );
-			}
+	$problem = edfgf_blocking_problem( $d );
+	if ( '' !== $problem ) {
+		return edfgf_finish_run( $run, 'failed', $problem );
+	}
+
+	// Clicking Send Now again shouldn't send second copies. If the last one is still
+	// going, say so; if it was left unfinished today, carry on with it.
+	$unfinished = edfgf_get_runs()[ edfgf_run_key( $run ) ] ?? null;
+	if ( 'manual' === $context && $unfinished && time() - strtotime( $unfinished['end_date'] . ' UTC' ) < DAY_IN_SECONDS ) {
+		return edfgf_run_is_busy( $unfinished )
+			? [ 'status' => 'sending', 'error' => '', 'sent' => $unfinished['sent'], 'total' => $unfinished['total'] ]
+			: edfgf_deliver( $unfinished, $d );
+	}
+
+	$recipients = [];
+	foreach ( $is_test ? (array) $args['override_to'] : edfgf_resolve_recipients( $d ) as $email ) {
+		$email = trim( (string) $email );
+		// The same address in different capitals is one person.
+		if ( is_email( $email ) && ! isset( $recipients[ strtolower( $email ) ] ) ) {
+			$recipients[ strtolower( $email ) ] = $email;
 		}
-		return [ 'status' => $status, 'error' => $error ];
-	};
-
-	if ( ! class_exists( 'GFAPI' ) ) {
-		return $finish( 'failed', 0, '', 'no_gf' );
 	}
-
-	// Never send a digest whose filter rules aren't being applied.
-	if ( edfgf_has_unapplied_rules( $d ) ) {
-		return $finish( 'failed', 0, '', 'rules_inactive' );
-	}
-
-	if ( $is_test ) {
-		$recipients = array_values( array_unique( array_filter(
-			array_map( 'trim', (array) $args['override_to'] ),
-			static fn( $e ) => is_email( $e )
-		) ) );
-	} else {
-		$recipients = edfgf_resolve_recipients( $d );
-	}
+	$recipients = array_values( $recipients );
 	if ( empty( $recipients ) ) {
-		return $finish( 'no_recipients', 0, '', 'no_recipients' );
+		return edfgf_finish_run( $run, 'no_recipients', 'no_recipients' );
 	}
-	$to      = implode( ', ', $recipients );
-	$subject = ! empty( $d['email_subject'] ) ? $d['email_subject'] : __( 'Your Gravity Forms entry digest', 'entry-digest-for-gravity-forms' );
-	if ( $is_test ) {
-		/* translators: %s: the digest's email subject. Prefixed onto a test send. */
-		$subject = sprintf( __( '[Test] %s', 'entry-digest-for-gravity-forms' ), $subject );
-	}
+	$run['to']    = implode( ', ', $recipients );
+	$run['total'] = count( $recipients );
 
 	// Reporting window. A scheduled run starts where the last successful one
 	// ended and stops at the last full second, so consecutive periods neither
@@ -292,173 +291,36 @@ function edfgf_run_digest( string $digest_id, string $mode = 'recurring', array 
 	// (1 day) / weekly (7 days) window. A one-time send uses its configured
 	// lookback; a lookback of 0 means "everything up to now" (no lower bound).
 	$now             = time();
-	$tracks_progress = ( 'recurring' === $mode && 'scheduled' === $context && ! $is_test && edfgf_is_recurring( $d ) );
-	$end_date        = gmdate( 'Y-m-d H:i:s', $tracks_progress ? $now - 1 : $now );
+	$run['end_date'] = gmdate( 'Y-m-d H:i:s', $run['tracks'] ? $now - 1 : $now );
 	if ( 'once' === $mode ) {
-		$lookback   = max( 0, (int) ( $d['onetime_lookback_days'] ?? 0 ) );
-		$start_date = ( $lookback > 0 )
-			? gmdate( 'Y-m-d H:i:s', strtotime( '-' . $lookback . ' days' ) )
-			: '2000-01-01 00:00:00';
-	} elseif ( $tracks_progress ) {
-		$start_date = gmdate( 'Y-m-d H:i:s', edfgf_scheduled_start( $digest_id, $d, $now ) );
+		$lookback = max( 0, (int) ( $d['onetime_lookback_days'] ?? 0 ) );
+		$start    = ( $lookback > 0 ) ? $now - $lookback * DAY_IN_SECONDS : strtotime( '2000-01-01 00:00:00 UTC' );
+	} elseif ( $run['tracks'] ) {
+		$start = edfgf_scheduled_start( $digest_id, $d, $now );
 	} else {
-		$days_back  = ( 'daily' === $d['frequency'] ) ? 1 : 7;
-		$start_date = gmdate( 'Y-m-d H:i:s', strtotime( '-' . $days_back . ' days' ) );
+		$start = $now - edfgf_period_length( $d );
 	}
 
-	$search_criteria = [
-		'status'     => 'active',
-		'start_date' => edfgf_gf_search_date( $start_date ),
-		'end_date'   => edfgf_gf_search_date( $end_date ),
-	];
+	// Gravity Forms converts the end date back from site time, which can land an
+	// hour early when the clocks go back, so go by what it will really search.
+	$run['next_start'] = min( $now, strtotime( get_gmt_from_date( edfgf_gf_search_date( $run['end_date'] ) ) . ' UTC' ) + 1 );
 
-	// Where the next scheduled run should start. Gravity Forms converts the end
-	// date back from site time, which can land an hour early when the clocks go
-	// back, so go by what it will really search.
-	$next_start = min( $now, strtotime( get_gmt_from_date( $search_criteria['end_date'] ) . ' UTC' ) + 1 );
+	$run['todo'] = $run['tracks']
+		? edfgf_recipient_starts( $digest_id, $recipients, $start )
+		: array_fill_keys( $recipients, $start );
 
-	/**
-	 * Filter the most entries a daily or weekly digest reads per form in one run.
-	 *
-	 * @param int   $max_entries Default 10000.
-	 * @param array $d           The digest configuration.
-	 */
-	$max_entries = ( 'once' === $mode ) ? 2000 : max( 1, (int) apply_filters( 'edfgf_max_entries_per_form', 10000, $d ) );
+	return edfgf_deliver( $run, $d );
+}
 
-	// Build per-form sections.
-	$sections     = [];
-	$total_count  = 0;
-	$query_failed = false;
-	$query_error  = '';
-	foreach ( $form_ids as $fid ) {
-		$fid  = (int) $fid;
-		$form = GFAPI::get_form( $fid );
-		if ( ! $form ) {
-			continue;
-		}
-
-		$entries = edfgf_fetch_entries( $fid, $search_criteria, $max_entries );
-		if ( is_wp_error( $entries ) ) {
-			// Send the other forms, but don't count this period as reported.
-			$query_failed = true;
-			$query_error  = edfgf_clean_error( $entries->get_error_message() );
-			continue;
-		}
-
-		/**
-		 * Filter the entries collected for one form before they are rendered.
-		 *
-		 * Add-ons use this to apply conditional filtering rules. Core returns the
-		 * entries unchanged.
-		 *
-		 * @param array  $entries The entries fetched for this form.
-		 * @param array  $d       The digest configuration.
-		 * @param int    $fid     The Gravity Forms form ID.
-		 */
-		$entries = (array) apply_filters( 'edfgf_run_entries', $entries, $d, $fid );
-
-		$field_map = edfgf_filter_field_map(
-			edfgf_build_field_map( $form ),
-			(array) ( $d['fields'][ (string) $fid ] ?? [] )
-		);
-
-		$sections[] = [
-			'form'      => $form,
-			'entries'   => $entries,
-			'field_map' => $field_map,
-			'count'     => count( $entries ),
-		];
-		$total_count += count( $entries );
+/**
+ * A reason this digest must not be sent at all right now, or ''.
+ */
+function edfgf_blocking_problem( array $d ): string {
+	if ( ! class_exists( 'GFAPI' ) ) {
+		return 'no_gf';
 	}
-
-	if ( empty( $sections ) ) {
-		return $finish( 'failed', 0, $to, $query_failed ? 'unreadable' : 'no_forms', $query_error );
-	}
-
-	// Graceful when quiet: by default a 0-entry period still sends a tidy
-	// "no new entries" note (never radio silence). Sites that prefer silence
-	// can opt out per digest by setting quiet_behavior to 'skip'. A test send
-	// always delivers so the tester can see exactly what recipients would get.
-	if ( 0 === $total_count && 'skip' === ( $d['quiet_behavior'] ?? 'send' ) && ! $is_test ) {
-		if ( $tracks_progress && ! $query_failed ) {
-			edfgf_set_progress( $digest_id, $next_start );
-		}
-		return $finish( 'skipped', 0, $to, $query_failed ? 'partial' : '', $query_error );
-	}
-
-	// Compose HTML.
-	$html = edfgf_build_digest_html( $sections, $d, $total_count, $start_date, $end_date, $mode );
-
-	/**
-	 * Filter the list of file paths to attach to the digest email.
-	 *
-	 * Add-ons use this to attach CSV/XLSX exports of the period's entries and are
-	 * responsible for generating the files. Core attaches nothing. Returned paths
-	 * are deleted after the message is sent, so add-ons should return temporary
-	 * files.
-	 *
-	 * @param string[] $attachments Absolute file paths to attach.
-	 * @param array    $sections    Per-form section data for this run.
-	 * @param array    $d           The digest configuration.
-	 * @param int      $total_count Total entries across all sections.
-	 */
-	$attachments = ( $total_count > 0 )
-		? (array) apply_filters( 'edfgf_attachments', [], $sections, $d, $total_count )
-		: [];
-	$tmp_files   = $attachments;
-
-	// Plain-text fallback: build a text version and attach it as the PHPMailer
-	// AltBody so the message goes out as multipart/alternative (HTML + text).
-	// This improves deliverability and accessibility. The hook is added only for
-	// this send and removed immediately after, so it never affects other mail.
-	$text_body = edfgf_build_digest_text( $sections, $d, $total_count, $start_date, $end_date, $mode );
-	$set_alt   = static function ( $phpmailer ) use ( $text_body ) {
-		if ( '' !== $text_body ) {
-			$phpmailer->AltBody = $text_body;
-		}
-	};
-	add_action( 'phpmailer_init', $set_alt );
-
-	// Keep the mailer's own explanation if this send fails.
-	$mail_error = '';
-	$on_failure = static function ( $wp_error ) use ( &$mail_error ) {
-		if ( is_wp_error( $wp_error ) ) {
-			$mail_error = edfgf_clean_error( $wp_error->get_error_message() );
-		}
-	};
-	add_action( 'wp_mail_failed', $on_failure );
-
-	$sent = wp_mail(
-		$to,
-		$subject,
-		$html,
-		array_filter( [
-			'Content-Type: text/html; charset=UTF-8',
-			// Reply-To: only added when a valid address is configured for this digest.
-			( is_email( $d['reply_to'] ?? '' ) ? 'Reply-To: ' . sanitize_email( $d['reply_to'] ) : '' ),
-		] ),
-		$attachments
-	);
-
-	remove_action( 'phpmailer_init', $set_alt );
-	remove_action( 'wp_mail_failed', $on_failure );
-
-	// Move the marker only once the email is on its way. If anything went wrong,
-	// the next run starts from the same place and includes these entries.
-	if ( $sent && $tracks_progress && ! $query_failed ) {
-		edfgf_set_progress( $digest_id, $next_start );
-	}
-
-	foreach ( $tmp_files as $f ) {
-		if ( $f && file_exists( $f ) ) {
-			wp_delete_file( $f );
-		}
-	}
-
-	if ( ! $sent ) {
-		return $finish( 'failed', $total_count, $to, 'mail', $mail_error );
-	}
-	return $finish( 'sent', $total_count, $to, $query_failed ? 'partial' : '', $query_error );
+	// Never send a digest whose filter rules aren't being applied.
+	return edfgf_has_unapplied_rules( $d ) ? 'rules_inactive' : '';
 }
 // ════════════════════════════════════════════════════════════════
 //  Live entry-count preview (admin editor)

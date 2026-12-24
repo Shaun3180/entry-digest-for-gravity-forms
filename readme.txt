@@ -4,7 +4,7 @@ Tags: gravity forms, entries, export, notifications, digest
 Requires at least: 6.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.9.8
+Stable tag: 2.9.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -55,11 +55,11 @@ A digest can cover one form or several - combine entries from multiple forms int
 
 = Optional Pro add-on =
 
-A separate, optional Pro add-on - distributed from [addasitebuilders.com](https://addasitebuilders.com/plugins), not from WordPress.org - adds exports, filtering, routing, and branding for teams and agencies:
+A separate, optional Pro add-on - distributed from [addasitebuilders.com](https://addasitebuilders.com/plugins), not from WordPress.org - adds exports, filtering, role recipients, and branding for teams and agencies:
 
 * CSV and Excel (.xlsx) attachments of the full period's entries - the email shows the summary, the attachment carries the complete dataset.
 * Conditional filtering - include only entries that match your rules (for example "Status is Complete" or "Budget greater than 1000").
-* Per-recipient and role-based routing - send each form's entries to the right person or to every user in a chosen WordPress role.
+* Role recipients - send a digest to every user in a chosen WordPress role.
 * Custom email branding - your logo, accent color, and a white-label footer.
 * Priority email support.
 
@@ -115,7 +115,7 @@ If the scheduler itself isn't firing - common on very low-traffic sites, or when
 
 = How many digests can I create? =
 
-As many as you like - there is no limit on the number of digests, and each digest can cover one form or several combined into a single email. Role-based recipient routing, conditional filtering, CSV/Excel attachments, and custom branding are available through the optional Pro add-on sold separately at addasitebuilders.com.
+As many as you like - there is no limit on the number of digests, and each digest can cover one form or several combined into a single email. Role recipients, conditional filtering, CSV/Excel attachments, and custom branding are available through the optional Pro add-on sold separately at addasitebuilders.com.
 
 == Screenshots ==
 
@@ -126,6 +126,14 @@ As many as you like - there is no limit on the number of digests, and each diges
 5. Per-form field selection for the entry table.
 
 == Changelog ==
+
+= 2.9.9 =
+* Privacy: each recipient now gets their own copy of a digest, so recipients no longer see each other's addresses. A digest with several recipients therefore counts as several emails if your host or mail service limits how many you can send.
+* New: if only some copies fail, only those people are caught up next time. Everyone else gets their normal digest, with nothing repeated.
+* New: long recipient lists are sent in batches in the background, and carry on by themselves if they are interrupted.
+* Fixed: saving a digest without choosing a form no longer silently picks form 1. You are asked to choose a form, and new digests start with none ticked.
+* New: Send Now asks for confirmation and says how many people will get the email.
+* Corrected the description of the Pro add-on's role recipients.
 
 = 2.9.8 =
 * Fixed: a digest with filter rules from the Pro add-on is no longer sent unfiltered when the add-on is turned off or its license ends. It is held, the admin is told why, and nothing is lost. To send it without the add-on, edit the digest and remove the rules.
@@ -256,6 +264,9 @@ As many as you like - there is no limit on the number of digests, and each diges
 * Initial release: single scheduled digest with summary block and entry table, daily/weekly delivery.
 
 == Upgrade Notice ==
+
+= 2.9.9 =
+Privacy fix: recipients of a digest no longer see each other's email addresses.
 
 = 2.9.8 =
 Digests with Pro filter rules are held instead of being sent unfiltered when the Pro add-on is off.

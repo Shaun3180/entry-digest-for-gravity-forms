@@ -108,6 +108,7 @@ function edfgf_render_editor( string $action, string $notice ): void {
 								$multiple = (bool) apply_filters( 'edfgf_form_selector_multiple', true );
 								?>
 								<fieldset class="edfgf-form-list">
+									<p id="edfgf-form-error" role="alert" style="display:none;margin:0 0 8px;color:#d63638;font-weight:600;"><?php esc_html_e( 'Choose at least one form.', 'entry-digest-for-gravity-forms' ); ?></p>
 									<p class="description" style="margin-bottom:8px;">
 										<?php echo esc_html( $multiple
 											? __( 'Select one or more forms for this digest.', 'entry-digest-for-gravity-forms' )
@@ -132,7 +133,7 @@ function edfgf_render_editor( string $action, string $notice ): void {
 									<?php endforeach; ?>
 								</fieldset>
 							<?php else : ?>
-								<input type="number" name="edfgf_digest[form_ids][]" value="<?php echo esc_attr( $d['form_ids'][0] ?? 1 ); ?>" min="1" class="small-text">
+								<input type="number" name="edfgf_digest[form_ids][]" value="<?php echo esc_attr( $d['form_ids'][0] ?? '' ); ?>" min="1" class="small-text" required>
 								<p class="description"><?php esc_html_e( "Enter a form ID (Gravity Forms inactive - can't list forms).", 'entry-digest-for-gravity-forms' ); ?></p>
 							<?php endif; ?>
 						</td>
@@ -152,6 +153,7 @@ function edfgf_render_editor( string $action, string $notice ): void {
 							<p class="description"><?php
 								/* translators: %s: example email addresses wrapped in a code tag. */
 								printf( esc_html__( 'Comma-separated, e.g. %s', 'entry-digest-for-gravity-forms' ), '<code>alice@example.com, bob@example.com</code>' ); // phpcs:ignore WordPress.Security.EscapeOutput
+								echo ' ' . esc_html__( 'Each person gets their own copy and can\'t see the other addresses.', 'entry-digest-for-gravity-forms' );
 							?></p></td>
 					</tr>
 

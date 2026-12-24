@@ -48,8 +48,8 @@ function edfgf_pro_features(): array {
 			'body'  => __( 'Include only the entries that matter. Set rules like “Status is Complete” or “Budget greater than 1000” - match all or any - and your digest filters itself automatically on every run.', 'entry-digest-for-gravity-forms' ),
 		],
 		[
-			'title' => __( 'Per-Recipient & Role Routing', 'entry-digest-for-gravity-forms' ),
-			'body'  => __( 'Send the right digest to the right people. Route your admissions form to your admissions lead and your support form to your help desk - by individual recipient or by WordPress role.', 'entry-digest-for-gravity-forms' ),
+			'title' => __( 'Role Recipients', 'entry-digest-for-gravity-forms' ),
+			'body'  => __( 'Send a digest to everyone in a WordPress role, such as all Editors, without keeping a list of addresses. People who join or leave the role are added or dropped automatically.', 'entry-digest-for-gravity-forms' ),
 		],
 		[
 			'title' => __( 'Custom Email Branding', 'entry-digest-for-gravity-forms' ),

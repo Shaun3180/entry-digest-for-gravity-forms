@@ -41,7 +41,7 @@ function edfgf_digest_defaults(): array {
 	return [
 		'id'            => '',
 		'label'         => __( 'Entry digest', 'entry-digest-for-gravity-forms' ),
-		'form_ids'      => [ 1 ],          // A digest can include one or more forms (free, core feature).
+		'form_ids'      => [],             // A digest can include one or more forms (free, core feature).
 		'to_email'      => '',
 		'roles'         => [],             // Add-on: WP roles whose members also receive the digest.
 		'reply_to'      => '',             // Optional Reply-To address; '' means use the mailer default.
@@ -115,9 +115,6 @@ function edfgf_normalize_digest( array $d, string $id = '' ): array {
 
 	$out['form_ids'] = array_values( array_unique( array_map( 'intval', (array) $out['form_ids'] ) ) );
 	$out['form_ids'] = array_values( array_filter( $out['form_ids'], static fn( $f ) => $f > 0 ) );
-	if ( empty( $out['form_ids'] ) ) {
-		$out['form_ids'] = [ 1 ];
-	}
 
 	$out['roles']   = array_values( array_filter( array_map( 'sanitize_key', (array) $out['roles'] ) ) );
 	$out['fields']  = is_array( $out['fields'] )  ? $out['fields']  : [];

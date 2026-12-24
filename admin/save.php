@@ -4,7 +4,9 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Sanitize + save one digest from $_POST.
  *
- * @return array{id:string,is_new:bool} The saved digest id and whether it was newly created.
+ * @return array{id:string,is_new:bool,saved:bool} The digest id, whether it is new, and
+ *                                                 whether it was saved. It is not
+ *                                                 saved when no form was chosen.
  */
 function edfgf_handle_save(): array {
 	// Nonce already verified by check_admin_referer() in menu.php before this function is called.
@@ -48,7 +50,8 @@ function edfgf_handle_save(): array {
 	$form_ids = array_values( array_unique( array_map( 'intval', (array) ( $raw['form_ids'] ?? [] ) ) ) );
 	$form_ids = array_values( array_filter( $form_ids, static fn( $f ) => $f > 0 ) );
 	if ( empty( $form_ids ) ) {
-		$form_ids = [ 1 ];
+		// Never guess: picking a form for them could email the wrong entries.
+		return [ 'id' => $id, 'is_new' => $is_new, 'saved' => false ];
 	}
 	$d['form_ids'] = $form_ids;
 
@@ -131,5 +134,5 @@ function edfgf_handle_save(): array {
 	edfgf_save_digests( $digests );
 
 	// Return the saved id so the router can redirect to its editor (post/redirect/get).
-	return [ 'id' => $id, 'is_new' => $is_new ];
+	return [ 'id' => $id, 'is_new' => $is_new, 'saved' => true ];
 }

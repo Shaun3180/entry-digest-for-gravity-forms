@@ -9,6 +9,9 @@ defined( 'ABSPATH' ) || exit;
  * fires late, fails to send, or has nobody to send to does not move the marker,
  * so the next run covers its entries too.
  *
+ * This is the marker for the digest as a whole. includes/delivery.php also keeps
+ * one per recipient, so only the people whose copy failed are caught up.
+ *
  * Markers live in their own option, keyed by digest id, so saving a digest in
  * the editor can never overwrite one. Each is the Unix time of the first second
  * that has not been reported yet.
@@ -94,6 +97,13 @@ function edfgf_sync_progress(): void {
 	}
 	if ( $new !== $old ) {
 		update_option( EDFGF_PROGRESS_OPTION_KEY, $new, false );
+	}
+
+	// Per-recipient markers only make sense alongside the digest's own.
+	$received = edfgf_get_received();
+	$kept     = array_intersect_key( $received, array_intersect_key( $old, $new ) );
+	if ( $kept !== $received ) {
+		update_option( EDFGF_RECEIVED_OPTION_KEY, $kept, false );
 	}
 }
 

@@ -28,6 +28,29 @@
 		sync();
 	} )();
 
+	// ── Require at least one form ────────────────────────────────────────────
+	( function () {
+		var error   = document.getElementById( 'edfgf-form-error' );
+		var toggles = Array.prototype.slice.call( document.querySelectorAll( '.edfgf-form-toggle' ) );
+		if ( ! error || ! toggles.length ) { return; }
+
+		function chosen() {
+			return toggles.some( function ( el ) { return el.checked; } );
+		}
+		toggles[0].form.addEventListener( 'submit', function ( e ) {
+			if ( chosen() ) { return; }
+			e.preventDefault();
+			error.style.display = '';
+			toggles[0].focus();
+			error.scrollIntoView( { block: 'center' } );
+		} );
+		toggles.forEach( function ( el ) {
+			el.addEventListener( 'change', function () {
+				if ( chosen() ) { error.style.display = 'none'; }
+			} );
+		} );
+	} )();
+
 	// ── Show/hide schedule rows based on frequency + one-time date ───────────
 	( function () {
 		var freq     = document.getElementById( 'edfgf_freq' );
