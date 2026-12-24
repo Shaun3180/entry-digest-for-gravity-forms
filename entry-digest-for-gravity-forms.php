@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name:       Entry Digest for Gravity Forms
+ * Plugin Name:       Entry Digest for Gravity Forms - Daily and Weekly Email Reports
  * Plugin URI:        https://addasitebuilders.com/plugins
  * Description:       Sends scheduled, readable email digests of your Gravity Forms entries - a summary block plus an inline table of submissions - on a daily, weekly, or one-time schedule. Unlimited digests, each covering one or more forms. Find it under Forms › Entry Digest (or Tools › Entry Digest if Gravity Forms is inactive).
  * Version:           2.9.10
